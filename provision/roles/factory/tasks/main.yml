@@ -1,0 +1,89 @@
+---
+# Machine state only: configuration of the bricks lives in operator/bricks.
+- name: Firewall installed
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+    update_cache: true
+
+- name: Firewall default deny incoming
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+
+- name: Firewall allow outgoing
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Firewall allow the public ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: "{{ factory_public_tcp }}"
+
+- name: Firewall enabled
+  community.general.ufw:
+    state: enabled
+
+- name: Rules for removed ports deleted
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: tcp
+    from_ip: "{{ item.from }}"
+    delete: true
+  loop: "{{ factory_retired_rules }}"
+
+- name: Firewall allow internal traffic from container networks
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: tcp
+    from_ip: "{{ item.from }}"
+    comment: "{{ item.comment }}"
+  loop: "{{ factory_internal_rules }}"
+
+- name: Unwanted services stopped and disabled
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop: "{{ factory_absent_services }}"
+  failed_when: false
+
+- name: Unwanted packages removed
+  ansible.builtin.apt:
+    name: "{{ factory_absent_packages }}"
+    state: absent
+  loop: "{{ factory_absent_packages }}"
+  failed_when: false
+
+- name: Unwanted snaps stopped and disabled
+  ansible.builtin.command: snap disable {{ item }}
+  loop: "{{ factory_absent_snaps }}"
+  register: snap_result
+  changed_when: "'disabled' in snap_result.stdout"
+  failed_when: false
+
+- name: Auditor
+  ansible.builtin.shell: |
+    set -e
+    ss -tlnp | awk '$4 ~ /^(0\.0\.0\.0|\*|\[::\]):/ {split($4,a,":"); print a[length(a)]}' | sort -un
+  register: listening
+  changed_when: false
+
+- name: Report ports that are open but not expected
+  ansible.builtin.debug:
+    msg: >-
+      Unexpected public listeners:
+      {{ listening.stdout_lines
+         | difference(factory_public_tcp | map('string') | list)
+         | difference(factory_internal_rules | map(attribute='port') | map('string') | list)
+         | join(', ') }}
+  when: >-
+    listening.stdout_lines
+    | difference(factory_public_tcp | map('string') | list)
+    | difference(factory_internal_rules | map(attribute='port') | map('string') | list)
+    | length > 0

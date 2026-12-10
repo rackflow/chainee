@@ -1,0 +1,12 @@
+# build output
+bin/
+*.test
+# a binary built in place lands next to its source; name the ones we know about
+/web/web
+/web/chainee-console
+/operator/operator
+/cli/chainee
+
+# brick configuration holds credentials and addresses: never committed
+operator/bricks/addresses.env
+operator/bricks/secrets.env

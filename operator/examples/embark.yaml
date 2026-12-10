@@ -1,0 +1,48 @@
+# One project, end to end: principals -> project -> repos -> specs -> session.
+# Apply after examples/platform.yaml (providers + template + pi credentials).
+apiVersion: factory.chainee.org/v1
+kind: Team
+metadata: {name: payments}
+spec:
+  owner: {type: human, handle: samuel@factory.local}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gamma
+  labels: {factory/team: payments, factory/managed: "true"}
+---
+apiVersion: factory.chainee.org/v1
+kind: Project
+metadata: {name: gamma, namespace: gamma}
+spec:
+  team: payments
+  owner: {type: human, handle: samuel@factory.local}
+---
+apiVersion: factory.chainee.org/v1
+kind: Member
+metadata: {name: samuel, namespace: gamma}
+spec:
+  principal: {type: human, handle: samuel@factory.local}
+  role: maintainer
+---
+apiVersion: factory.chainee.org/v1
+kind: Member
+metadata: {name: alban, namespace: gamma}
+spec:
+  principal: {type: human, handle: alban@factory.local}
+  role: developer
+---
+apiVersion: factory.chainee.org/v1
+kind: Repository
+metadata: {name: web, namespace: gamma}
+spec:
+  mode: work
+---
+apiVersion: factory.chainee.org/v1
+kind: Agent
+metadata: {name: gamma-lead, namespace: gamma}
+spec:
+  template: code-worker
+  harness: standard
+  replicas: 1

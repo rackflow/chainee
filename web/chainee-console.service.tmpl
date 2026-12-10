@@ -1,0 +1,19 @@
+[Unit]
+Description=chainee console (browser front door)
+After=network.target k3s.service
+
+[Service]
+User=chainee-console
+# loopback only: Caddy terminates TLS and is the only way in
+Environment=LISTEN=127.0.0.1:${WEBAPP_PORT}
+Environment=OIDC_ISSUER=${PUBLIC_SCHEME}://${IDENTITY_HOST}/application/o/${CLUSTER_SLUG}/
+Environment=OIDC_CLIENT_ID=${CLUSTER_OIDC_CLIENT_ID}
+Environment=OIDC_CLIENT_SECRET=${CLUSTER_OIDC_CLIENT_SECRET}
+Environment=OIDC_REDIRECT_URL=${PUBLIC_SCHEME}://${WEBAPP_HOST}/auth/callback
+Environment=API_SERVER=https://127.0.0.1:6443
+Environment=API_CA_FILE=/etc/chainee/api-ca.crt
+ExecStart=/usr/local/bin/chainee-console
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

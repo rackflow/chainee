@@ -1,0 +1,39 @@
+apiVersion: factory.chainee.org/v1
+kind: Team
+metadata: {name: payments}
+spec:
+  owner: {type: human, handle: samuel@factory.local}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: beta
+  labels: {factory/team: payments, factory/managed: "true"}
+---
+apiVersion: factory.chainee.org/v1
+kind: Project
+metadata: {name: beta, namespace: beta}
+spec:
+  team: payments
+  owner: {type: human, handle: samuel@factory.local}
+---
+apiVersion: factory.chainee.org/v1
+kind: Member
+metadata: {name: alban, namespace: beta}
+spec:
+  principal: {type: human, handle: alban@factory.local}
+  role: developer
+---
+apiVersion: factory.chainee.org/v1
+kind: Repository
+metadata: {name: my-service, namespace: beta}
+spec:
+  mode: work
+---
+apiVersion: factory.chainee.org/v1
+kind: Agent
+metadata: {name: beta-lead, namespace: beta}
+spec:
+  template: code-worker
+  harness: standard
+  replicas: 1

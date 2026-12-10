@@ -1,0 +1,85 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.17.2
+  name: templates.factory.chainee.org
+spec:
+  group: factory.chainee.org
+  names:
+    kind: Template
+    listKind: TemplateList
+    plural: templates
+    singular: template
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              TemplateSpec is what an agent is made of: behaviour, not execution.
+
+              The prompt, the skills and the conventions are specs (files in git), so the
+              template carries references to them, never their content.
+            properties:
+              model:
+                type: string
+              prompt:
+                type: string
+              specs:
+                items:
+                  description: SpecSource is one layer of rules.
+                  properties:
+                    layer:
+                      type: string
+                    path:
+                      description: |-
+                        Path selects a subdirectory of the repository, so one specs repository can
+                        carry several behaviours: everybody gets the company layer from the root,
+                        and a tutor gets its own from tutor/.
+                      type: string
+                    ref:
+                      type: string
+                    url:
+                      type: string
+                  required:
+                  - layer
+                  - url
+                  type: object
+                type: array
+            required:
+            - specs
+            type: object
+          status:
+            properties:
+              phase:
+                description: Phase is the common status phase.
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

@@ -1,0 +1,84 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.17.2
+  name: harnesses.factory.chainee.org
+spec:
+  group: factory.chainee.org
+  names:
+    kind: Harness
+    listKind: HarnessList
+    plural: harnesses
+    singular: harness
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              HarnessSpec is how an agent runs: runtime, resources, lifecycle.
+
+              Splitting this from Template means two agents can share one behaviour while
+              running it with different images, sizes or lifetimes.
+            properties:
+              addressOnly:
+                description: |-
+                  AddressOnly is ignored. Every agent waits to be mentioned before it
+                  speaks; speaking unprompted is not a behaviour the platform offers.
+                type: boolean
+              resources:
+                description: HarnessLimits bounds one session.
+                properties:
+                  cpuRequest:
+                    type: string
+                  memoryLimit:
+                    type: string
+                  memoryRequest:
+                    type: string
+                  storage:
+                    type: string
+                type: object
+              runtime:
+                type: string
+              session:
+                description: |-
+                  Session is what the agent is for: shell (a workspace a human can enter) or
+                  chat (a conversation in a room, with no shell and no repository).
+                type: string
+            required:
+            - runtime
+            type: object
+          status:
+            properties:
+              phase:
+                description: Phase is the common status phase.
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

@@ -1,0 +1,110 @@
+apiVersion: v1
+kind: Secret
+metadata: {name: provider-identity, namespace: factory-system}
+stringData:
+  token: ${IDENTITY_TOKEN}
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: provider-forge, namespace: factory-system}
+stringData:
+  user: ${FORGE_ADMIN_USER}
+  password: ${FORGE_ADMIN_PASSWORD}
+---
+apiVersion: factory.chainee.org/v1
+kind: Provider
+metadata: {name: identity-main, namespace: factory-system}
+spec:
+  capability: identity
+  endpoint: ${PUBLIC_SCHEME}://${IDENTITY_HOST}
+  credentialsRef: provider-identity
+---
+apiVersion: factory.chainee.org/v1
+kind: Provider
+metadata: {name: forge-main, namespace: factory-system}
+spec:
+  capability: forge
+  endpoint: ${PUBLIC_SCHEME}://${FORGE_HOST}
+  credentialsRef: provider-forge
+---
+apiVersion: factory.chainee.org/v1
+kind: Provider
+metadata: {name: runtime-pi, namespace: factory-system}
+spec:
+  capability: runtime
+  endpoint: ${REGISTRY_IP}:5000/chainee/dev:v0.3.16
+---
+apiVersion: factory.chainee.org/v1
+kind: Provider
+metadata: {name: messaging, namespace: factory-system}
+spec:
+  capability: messaging
+  endpoint: ${PUBLIC_SCHEME}://${CHAT_HOST}
+  credentialsRef: provider-messaging
+---
+apiVersion: factory.chainee.org/v1
+kind: Provider
+metadata: {name: docs, namespace: factory-system}
+spec:
+  capability: docs
+  endpoint: ${PUBLIC_SCHEME}://${FORGE_HOST}/chainee/chainee-doc.git
+  credentialsRef: provider-docs
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: provider-docs, namespace: factory-system}
+stringData:
+  user: ${FORGE_ADMIN_USER}
+  password: ${FORGE_ADMIN_PASSWORD}
+---
+apiVersion: factory.chainee.org/v1
+kind: Template
+metadata: {name: code-worker, namespace: factory-system}
+spec:
+  model: minimax/minimax-latest
+  specs:
+    - layer: company
+      url: ssh://git@${NODE_IP}:2222/chainee/specs.git
+      ref: main
+---
+apiVersion: factory.chainee.org/v1
+kind: Template
+metadata: {name: chainee-tutor, namespace: factory-system}
+spec:
+  model: minimax/minimax-latest
+  specs:
+    # the company rules everybody gets
+    - layer: company
+      url: ssh://git@${NODE_IP}:2222/chainee/specs.git
+      ref: main
+    # and the tutor's own, which is what makes it not a coding agent
+    - layer: tutor
+      url: ssh://git@${NODE_IP}:2222/chainee/specs.git
+      ref: main
+      path: tutor
+---
+apiVersion: factory.chainee.org/v1
+kind: Harness
+metadata: {name: chat, namespace: factory-system}
+spec:
+  runtime: runtime-pi
+  session: chat
+  # a tutor reads the room and answers when addressed; it does not comment on
+  # every message
+  addressOnly: true
+  resources:
+    cpuRequest: 50m
+    memoryRequest: 128Mi
+    memoryLimit: 1Gi
+    storage: 1Gi
+---
+apiVersion: factory.chainee.org/v1
+kind: Harness
+metadata: {name: standard, namespace: factory-system}
+spec:
+  runtime: runtime-pi
+  resources:
+    cpuRequest: 250m
+    memoryRequest: 512Mi
+    memoryLimit: 4Gi
+    storage: 5Gi

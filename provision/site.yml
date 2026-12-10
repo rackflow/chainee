@@ -1,0 +1,7 @@
+---
+# Converge a host to the state the platform expects: the ports that should be
+# open, and the services that should not be running at all.
+- hosts: factory
+  become: true
+  roles:
+    - factory

@@ -1,0 +1,49 @@
+APP_NAME = chainee forge
+RUN_MODE = prod
+RUN_USER = git
+WORK_PATH = /var/lib/forgejo
+
+[server]
+PROTOCOL = http
+# loopback: the proxy is the only way in
+HTTP_ADDR = ${FORGEJO_BIND}
+HTTP_PORT = 3000
+DOMAIN = ${FORGE_HOST}
+ROOT_URL = ${PUBLIC_SCHEME}://${FORGE_HOST}/
+DISABLE_SSH = false
+START_SSH_SERVER = true
+SSH_PORT = 2222
+APP_DATA_PATH = /var/lib/forgejo/data
+
+[database]
+DB_TYPE = postgres
+HOST = 127.0.0.1:5432
+NAME = forgejo
+USER = forgejo
+PASSWD = ${FORGEJO_DB_PASSWORD}
+
+[security]
+INSTALL_LOCK = true
+INTERNAL_TOKEN = ${FORGEJO_INTERNAL_TOKEN}
+
+[oauth2]
+JWT_SECRET = ${FORGEJO_JWT_SECRET}
+
+[migrations]
+ALLOWED_DOMAINS = *
+ALLOW_LOCALNETWORKS = true
+ALLOW_LOCAL_PATHS = true
+SKIP_TLS_VERIFY = true
+
+[repository]
+ALLOW_LOCAL_PATHS = true
+
+[oauth2_client]
+ENABLE_AUTO_REGISTER = true
+ENABLE_AUTO_LINK = true
+ACCOUNT_LINKING = auto
+OPENID_CONNECT_SCOPES = openid email profile groups
+
+[log]
+MODE = console
+LEVEL = Info

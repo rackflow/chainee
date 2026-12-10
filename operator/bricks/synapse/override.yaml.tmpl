@@ -1,0 +1,77 @@
+# The identity of this homeserver. Every account is @user:<this>, so it is
+# effectively immutable: change it and every existing account is orphaned.
+server_name: "${BASE_DOMAIN}"
+
+# Applied over the generated homeserver.yaml; only what the platform controls.
+
+listeners:
+  # plain http for the operator; the browser reaches it through the proxy, so
+  # x_forwarded tells synapse the request was https and stops it redirecting to
+  # a URL that is already itself
+  - port: ${SYNAPSE_HTTP_PORT}
+    bind_addresses: ['127.0.0.1']
+    type: http
+    x_forwarded: true
+    resources:
+      - names: [client]
+        compress: false
+  # https for browsers: single sign-on cookies are Secure and are dropped over
+  # plain http, so the login flow only completes here
+  - port: ${SYNAPSE_HTTPS_PORT}
+    bind_addresses: ['0.0.0.0']
+    type: http
+    tls: true
+    resources:
+      - names: [client, federation]
+        compress: false
+
+tls_certificate_path: "${SYNAPSE_TLS_DIR}/cert.pem"
+tls_private_key_path: "${SYNAPSE_TLS_DIR}/key.pem"
+
+database:
+  name: psycopg2
+  args:
+    user: synapse
+    password: "${SYNAPSE_DB_PASSWORD}"
+    database: synapse
+    host: 127.0.0.1
+    cp_min: 5
+    cp_max: 10
+
+media_store_path: ${SYNAPSE_DATA_DIR}/media_store
+log_config: ${SYNAPSE_CONF_DIR}/localhost.log.config
+
+# the platform creates accounts and rooms programmatically, so the defaults for
+# hand-driven servers are far too low
+rc_login:
+  address: {per_second: 100, burst_count: 200}
+  account: {per_second: 100, burst_count: 200}
+  failed_attempts: {per_second: 100, burst_count: 200}
+rc_registration:
+  per_second: 100
+  burst_count: 200
+rc_room_creation:
+  per_second: 100
+  burst_count: 200
+rc_invites:
+  per_room: {per_second: 100, burst_count: 200}
+  per_user: {per_second: 100, burst_count: 200}
+  # inviting a user on another homeserver is metered separately, and the default
+  # is small enough that importing a project hits it immediately
+  per_issuer: {per_second: 100, burst_count: 200}
+
+oidc_providers:
+  - idp_id: authentik
+    idp_name: "chainee"
+    issuer: "${PUBLIC_SCHEME}://${IDENTITY_HOST}/application/o/${SYNAPSE_OIDC_SLUG}/"
+    client_id: "${SYNAPSE_OIDC_CLIENT_ID}"
+    client_secret: "${SYNAPSE_OIDC_CLIENT_SECRET}"
+    scopes: ["openid", "profile", "email", "groups"]
+    user_mapping_provider:
+      config:
+        localpart_template: "{{ user.preferred_username }}"
+        display_name_template: "{{ user.name }}"
+        email_template: "{{ user.email }}"
+    allow_existing_users: true
+    # the issuer is a real https name now, so it is verified like any other
+    skip_verification: false

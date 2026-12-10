@@ -1,0 +1,101 @@
+// Command operator runs the chainee factory controllers.
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+
+	appsv1 "k8s.io/api/apps/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"k8s.io/client-go/kubernetes"
+	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
+
+	factoryv1 "chainee.org/chainee/api/v1"
+	"chainee.org/chainee/operator/internal/clients"
+	"chainee.org/chainee/operator/internal/controllers"
+)
+
+func main() {
+	var metricsAddr string
+	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "metrics endpoint")
+	flag.Parse()
+
+	ctrl.SetLogger(zap.New(zap.UseDevMode(true)))
+	scheme := runtime.NewScheme()
+	must(clientgoscheme.AddToScheme(scheme))
+	must(appsv1.AddToScheme(scheme))
+	must(corev1.AddToScheme(scheme))
+	must(factoryv1.AddToScheme(scheme))
+
+	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
+		Scheme:  scheme,
+		Metrics: metricsserver.Options{BindAddress: metricsAddr},
+	})
+	must(err)
+
+	platform := &clients.Platform{Kube: mgr.GetClient()}
+	nodeIP, err := discoverNodeIP()
+	must(err)
+	if override := os.Getenv("FACTORY_NODE_IP"); override != "" {
+		nodeIP = override
+	}
+	image := os.Getenv("FACTORY_IMAGE")
+	dockerHost := os.Getenv("DOCKER_HOST")
+
+	setups := []interface {
+		SetupWithManager(ctrl.Manager) error
+	}{
+		&controllers.ProviderReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
+		&controllers.ProjectReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
+		&controllers.MemberReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Platform: platform},
+		&controllers.RepositoryReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Platform: platform},
+		&controllers.AgentReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(),
+			Platform: platform, NodeIP: nodeIP, Image: image, DockerHost: dockerHost},
+		&controllers.RoomReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Platform: platform},
+		&controllers.CapabilityReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(),
+			Platform: &controllers.AgentReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Platform: platform}},
+	}
+	for _, s := range setups {
+		must(s.SetupWithManager(mgr))
+	}
+	must(mgr.Start(ctrl.SetupSignalHandler()))
+}
+
+// discoverNodeIP returns the first InternalIP of any node, so the operator does
+// not need to be told where it runs.
+func discoverNodeIP() (string, error) {
+	cfg, err := ctrl.GetConfig()
+	if err != nil {
+		return "", err
+	}
+	cs, err := kubernetes.NewForConfig(cfg)
+	if err != nil {
+		return "", err
+	}
+	nodes, err := cs.CoreV1().Nodes().List(context.Background(), metav1.ListOptions{})
+	if err != nil {
+		return "", err
+	}
+	for _, n := range nodes.Items {
+		for _, a := range n.Status.Addresses {
+			if a.Type == corev1.NodeInternalIP && strings.Contains(a.Address, ".") {
+				return a.Address, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("no node InternalIP found")
+}
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}

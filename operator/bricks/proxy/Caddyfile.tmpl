@@ -1,0 +1,68 @@
+# Public front door: one name per service, TLS terminated here.
+#
+# Rendered by bootstrap.sh from addresses.env. Every name must resolve before
+# Caddy can issue certificate for it.
+#
+# One hostname per service, because each needs its own certificate and because a
+# single name per service keeps redirect URIs readable. HTTP-01 issuance needs no
+# DNS plugin, so a wildcard DNS record does not mean a wildcard certificate.
+#
+{
+	email ${TLS_EMAIL}
+	# certificates are kept here; the service runs as the caddy user
+	storage file_system /var/lib/caddy/.local/share/caddy
+}
+
+# The forge: web UI, API, and the single sign-on callback.
+${FORGE_HOST} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000
+}
+
+# The identity provider.
+${IDENTITY_HOST} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:9000
+}
+
+# The messaging server, client API. Browsers and clients speak TLS here; the
+# server itself still listens on plain http on loopback.
+${CHAT_HOST} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8008
+}
+
+# The messaging server, federation. Other homeservers reach us by the
+# server_name, which is why this name must match it exactly.
+${FEDERATION_HOST} {
+	reverse_proxy 127.0.0.1:8448 {
+		# synapse terminates TLS itself on 8448
+		transport http {
+			tls
+			tls_insecure_skip_verify
+		}
+	}
+}
+
+# The console: the browser front door. It holds no data of its own and renders
+# what the cluster says, as the person who signed in.
+${WEBAPP_HOST} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:${WEBAPP_PORT}
+}
+
+# .well-known: tells clients where the homeserver lives for a given server name.
+# Without these two files, @user:<base> cannot be resolved.
+${BASE_DOMAIN} {
+	handle /.well-known/matrix/client {
+		header Content-Type application/json
+		respond `{"m.homeserver":{"base_url":"https://${CHAT_HOST}"}}`
+	}
+	handle /.well-known/matrix/server {
+		header Content-Type application/json
+		respond `{"m.server":"${FEDERATION_HOST}:443"}`
+	}
+	handle {
+		respond "chainee" 200
+	}
+}

@@ -1,0 +1,102 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.17.2
+  name: members.factory.chainee.org
+spec:
+  group: factory.chainee.org
+  names:
+    kind: Member
+    listKind: MemberList
+    plural: members
+    singular: member
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: MemberSpec binds a principal to a project with a role.
+            properties:
+              accounts:
+                description: |-
+                  Accounts is where this person can be reached; principal.handle only
+                  authenticates. See docs/adr/0001-identities-and-accounts.md.
+                items:
+                  description: Account is where a principal can be reached, on one
+                    service.
+                  properties:
+                    id:
+                      type: string
+                    provider:
+                      type: string
+                    service:
+                      type: string
+                  required:
+                  - id
+                  - service
+                  type: object
+                type: array
+              principal:
+                description: 'Principal identifies an actor: type is "human" or "agent".'
+                properties:
+                  handle:
+                    type: string
+                  type:
+                    type: string
+                required:
+                - handle
+                - type
+                type: object
+              role:
+                type: string
+              sshKeys:
+                description: |-
+                  SSHKeys are this person's public keys. They open a shell in the session
+                  pods of the projects the person belongs to.
+                items:
+                  type: string
+                type: array
+            required:
+            - principal
+            - role
+            type: object
+          status:
+            properties:
+              message:
+                type: string
+              phase:
+                description: Phase is the common status phase.
+                type: string
+              subjectIDs:
+                additionalProperties:
+                  type: string
+                type: object
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

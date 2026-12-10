@@ -1,0 +1,42 @@
+---
+# Ports reachable from outside the host. Everything else must stay bound to
+# loopback or to a cluster-internal address.
+factory_public_tcp:
+  - 22     # host ssh
+  - 80     # http: certificate validation and redirect to https
+  - 443    # https: the public front door
+  - 2222   # forge ssh
+  - 3000   # forge http and single sign-on callbacks
+  - 9000   # identity provider http
+  - 6443   # kubernetes api
+  - 8448   # messaging https, where browsers complete single sign-on
+  - 10250  # kubelet metrics and exec, used by kubectl logs/exec
+  # 8008 is deliberately absent: messaging http is for the operator inside the
+  # cluster, allowed below from the pod network only
+
+# Traffic that must stay permitted between the host and its containers. Without
+# these the firewall drops database connections coming from docker networks and
+# every containerised service fails silently.
+#
+# The model gateway is not listed: it runs in the cluster as a Service, so it
+# needs no host port and no firewall rule.
+factory_internal_rules:
+  - {port: 5432, from: "172.16.0.0/12", comment: "containers to postgres"}
+  # the messaging server is consumed by pods (rooms, bots) not by the public
+  - {port: 8008, from: "10.42.0.0/16", comment: "pods to synapse"}
+
+# Services that must not be running: they come with the image, nothing uses them.
+factory_absent_snaps:
+  - cups
+factory_absent_services:
+  - coder
+factory_absent_packages:
+  - coder
+
+# Rules that were once added and are no longer wanted. ufw is additive, so a
+# removed declaration keeps allowing traffic until it is deleted here.
+factory_retired_rules:
+  - {port: 4000, from: "172.16.0.0/12"}
+  - {port: 4000, from: "10.42.0.0/16"}
+  # pods have no business reaching the host database
+  - {port: 5432, from: "10.42.0.0/16"}

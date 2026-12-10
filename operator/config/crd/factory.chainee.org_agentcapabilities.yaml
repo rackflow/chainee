@@ -1,0 +1,108 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.17.2
+  name: agentcapabilities.factory.chainee.org
+spec:
+  group: factory.chainee.org
+  names:
+    kind: AgentCapability
+    listKind: AgentCapabilityList
+    plural: agentcapabilities
+    singular: agentcapability
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              AgentCapabilitySpec is one skill and the permission it needs, together.
+
+              They answer one question — what may this agent do, and does it know how — so
+              they cannot drift: instructions for something forbidden, or a permission with
+              no instructions, is not expressible.
+            properties:
+              grants:
+                description: |-
+                  Grants are Kubernetes policy rules, verbatim. No invented vocabulary: the
+                  words Kubernetes already has are the ones the operator can enforce.
+                items:
+                  description: GrantRule is a PolicyRule with the fields named as
+                    Kubernetes names them.
+                  properties:
+                    apiGroups:
+                      items:
+                        type: string
+                      type: array
+                    resources:
+                      items:
+                        type: string
+                      type: array
+                    verbs:
+                      items:
+                        type: string
+                      type: array
+                  required:
+                  - apiGroups
+                  - resources
+                  - verbs
+                  type: object
+                type: array
+              skill:
+                description: |-
+                  Skill is where the instructions live. Content, never a runtime path: the
+                  platform mounts it and the harness makes it discoverable.
+                properties:
+                  path:
+                    type: string
+                  ref:
+                    type: string
+                  url:
+                    type: string
+                required:
+                - path
+                - url
+                type: object
+            required:
+            - skill
+            type: object
+          status:
+            properties:
+              hash:
+                description: Hash is the resolved skill content, so a changed skill
+                  is a changed agent.
+                type: string
+              message:
+                type: string
+              phase:
+                description: Phase is the common status phase.
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

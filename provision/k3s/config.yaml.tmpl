@@ -1,0 +1,23 @@
+# k3s server configuration.
+#
+# Rendered to /etc/rancher/k3s/config.yaml and followed by `systemctl restart k3s`.
+# Kept out of the systemd unit, which the package owns and can replace — the same
+# lesson the Caddyfile taught when apt rewrote it.
+#
+# k3s merges this file with the unit's command line, so the flags already there
+# (--disable traefik, --disable servicelb, --write-kubeconfig-mode) stay in force.
+#
+# One issuer, so a person's cluster identity is the same identity as their forge
+# and chat identity. Authorisation is ordinary RBAC, bound to a directory group
+# (see operator/config/deploy/rbac-oidc.yaml); there is no second permission
+# system and no user list in the cluster.
+kube-apiserver-arg:
+  - "oidc-issuer-url=${CLUSTER_OIDC_ISSUER}"
+  - "oidc-client-id=${CLUSTER_OIDC_CLIENT_ID}"
+  # the platform identifies people by email everywhere else; the same claim here
+  # keeps one join key. Kubernetes requires the token to assert email_verified,
+  # which is why the cluster provider has its own email mapping.
+  - "oidc-username-claim=email"
+  - "oidc-username-prefix=oidc:"
+  - "oidc-groups-claim=groups"
+  - "oidc-groups-prefix=oidc:"

@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: factory-system
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: operator
+  namespace: factory-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: chainee-operator
+rules:
+  - apiGroups: ["factory.chainee.org"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["factory.chainee.org"]
+    resources: ["*/status"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["namespaces", "secrets", "configmaps", "pods", "persistentvolumeclaims", "serviceaccounts", "services"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["statefulsets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # a chat agent gets its own identity and a read-only Role in its namespace.
+  # Kubernetes refuses to let one identity grant permissions it does not hold,
+  # so the operator must itself be able to read everything a chat agent may read.
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "rolebindings"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "daemonsets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods", "nodes"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: chainee-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: chainee-operator
+subjects:
+  - kind: ServiceAccount
+    name: operator
+    namespace: factory-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: operator
+  namespace: factory-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: chainee-operator}
+  template:
+    metadata:
+      labels: {app: chainee-operator}
+    spec:
+      serviceAccountName: operator
+      containers:
+        - name: operator
+          image: ${REGISTRY_IP}:5000/chainee/operator:v0.8.36
+          imagePullPolicy: Always
+          env:
+            - name: FACTORY_IMAGE
+              value: "${REGISTRY_IP}:5000/chainee/dev:v0.3.0"
+            - name: FACTORY_PROVIDER
+              value: "nanogpt"
+            - name: FACTORY_MODEL
+              value: "minimax/minimax-latest"
+            - name: DOCKER_HOST
+              value: "tcp://dind.factory-system.svc:2375"
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}

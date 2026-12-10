@@ -1,0 +1,85 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.17.2
+  name: agents.factory.chainee.org
+spec:
+  group: factory.chainee.org
+  names:
+    kind: Agent
+    listKind: AgentList
+    plural: agents
+    singular: agent
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              AgentSpec is identity: behaviour from a template, execution from a harness,
+              and capabilities for the powers the instance has beyond the baseline.
+            properties:
+              capabilities:
+                description: |-
+                  Capabilities names AgentCapability objects in this namespace. Grants
+                  attach to the instance, never the template: one behaviour can run with two
+                  different sets of powers.
+                items:
+                  type: string
+                type: array
+              harness:
+                type: string
+              replicas:
+                format: int32
+                type: integer
+              template:
+                type: string
+            required:
+            - harness
+            - template
+            type: object
+          status:
+            properties:
+              message:
+                type: string
+              phase:
+                description: Phase is the common status phase.
+                type: string
+              revision:
+                type: string
+              specHash:
+                type: string
+              sshPort:
+                format: int32
+                type: integer
+              workspace:
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
