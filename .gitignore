@@ -1,6 +1,10 @@
 # build output
 bin/
 *.test
+
+# dependencies installed by hand for the extension's tests
+node_modules/
+
 # a binary built in place lands next to its source; name the ones we know about
 /web/web
 /web/chainee-console
