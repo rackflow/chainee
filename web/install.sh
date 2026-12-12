@@ -21,6 +21,15 @@ export CLUSTER_SLUG="${CLUSTER_SLUG:-kubernetes}"
 
 : "${CLUSTER_OIDC_CLIENT_ID:?run bricks/authentik/cluster-oidc.sh and put its output in secrets.env}"
 
+# the front end: built here, served from disk by the Go server
+if [[ -d ui ]]; then
+  ( cd ui && npm install --silent && npx nuxt generate >/dev/null )
+  install -d -o root -g root -m 0755 /usr/share/chainee
+  rm -rf /usr/share/chainee/ui
+  cp -r ui/.output/public /usr/share/chainee/ui
+  echo "front end: $(du -sh /usr/share/chainee/ui | cut -f1)"
+fi
+
 go build -o /tmp/chainee-console .
 install -o root -g root -m 0755 /tmp/chainee-console /usr/local/bin/chainee-console
 rm -f /tmp/chainee-console

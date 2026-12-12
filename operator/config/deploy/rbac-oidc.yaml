@@ -23,6 +23,13 @@ rules:
   - apiGroups: ["apps"]
     resources: ["deployments", "statefulsets"]
     verbs: ["get", "list", "watch"]
+  # Creating a project means creating its namespace: a project *is* a namespace, so
+  # there is no way to make one without this. Deleting is deliberately absent —
+  # removing a namespace destroys every agent, clone and volume in it, and that is
+  # not a button in a list.
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch", "create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

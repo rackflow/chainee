@@ -1,0 +1,10 @@
+/* Small adjustments on top of AdminLTE, nothing that replaces it. */
+.navbar-brand-custom { font-weight: 600; letter-spacing: -0.01em; }
+.phase-Ready { color: #1a7f37; }
+.phase-Pending { color: #b35900; }
+.phase-Error { color: #cf222e; }
+.table td, .table th { vertical-align: middle; }
+.mono { font-family: ui-monospace, SFMono-Regular, monospace; }
+.notice { border-left: 3px solid #d0d7de; padding: .6rem .9rem; background: #f6f8fa; }
+.notice.warn { border-color: #d4a72c; background: #fdf6e3; }
+.notice.error { border-color: #cf222e; background: #fff0f0; }

@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"chainee.org/chainee/web/internal/adapters/httpapi"
 	"chainee.org/chainee/web/internal/adapters/kube"
 	"chainee.org/chainee/web/internal/core"
 )
@@ -40,6 +41,9 @@ type config struct {
 	// SATokenFile holds the console's own read-only token. It is a file rather
 	// than a projected token because the console is a host service, not a pod.
 	SATokenFile string
+
+	// UIRoot is the directory holding the built front end.
+	UIRoot string
 
 	// discovered, not guessed: Authentik's authorize endpoint is global, not under
 	// the issuer's path, and hardcoding the layout is how this broke once already
@@ -89,6 +93,7 @@ func main() {
 		APIServer:    env("API_SERVER", "https://127.0.0.1:6443"),
 		APICAFile:    env("API_CA_FILE", "/var/lib/rancher/k3s/server/tls/server-ca.crt"),
 		SATokenFile:  env("SA_TOKEN_FILE", "/etc/chainee/sa-token"),
+		UIRoot:       env("UI_ROOT", "/usr/share/chainee/ui"),
 	}
 	for name, v := range map[string]string{
 		"OIDC_ISSUER": cfg.Issuer, "OIDC_CLIENT_ID": cfg.ClientID,
@@ -131,11 +136,27 @@ func main() {
 		pending:  map[string]string{},
 	}
 
+	web := &httpapi.API{
+		Sessions: sessionPort{s},
+		Projects: s.api,
+		Discover: func(ctx context.Context, cs core.Session) (core.Discovery, error) {
+			return core.Discover(ctx, cs, s.api, s.api, s.cache, realClock{})
+		},
+		Forget: func(cs core.Session) {
+			// a write changes what this person is in, so the cache that answers their
+			// menu must not outlive it
+			if cs.ID != "" {
+				s.cache.Drop("discovery:" + cs.ID)
+			}
+		},
+	}
+
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", s.home)
+	mux.Handle("/api/", web.Handler())
 	mux.HandleFunc("/login", s.login)
 	mux.HandleFunc("/auth/callback", s.callback)
 	mux.HandleFunc("/logout", s.logout)
+	mux.Handle("/", http.HandlerFunc(s.ui))
 
 	log.Printf("console listening on %s, issuer %s", cfg.Listen, cfg.Issuer)
 	srv := &http.Server{Addr: cfg.Listen, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
@@ -183,22 +204,35 @@ func discover(cfg *config, c *http.Client) error {
 	return nil
 }
 
+// sessionPort exposes the in-memory sessions to the JSON API, which knows only the
+// interface.
+type sessionPort struct{ s *server }
+
+func (p sessionPort) Current(r *http.Request) (core.Session, bool) {
+	sess := p.s.current(r)
+	if sess == nil {
+		return core.Session{}, false
+	}
+	return sess.core(), true
+}
+
+// ui serves the built front end from disk, and sends anyone without a session to the
+// splash first: the UI itself has no login of its own.
+func (s *server) ui(w http.ResponseWriter, r *http.Request) {
+	if s.current(r) == nil {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_ = splash.Execute(w, nil)
+		return
+	}
+	http.FileServer(http.Dir(s.cfg.UIRoot)).ServeHTTP(w, r)
+}
+
 func random(n int) string {
 	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {
 		panic(err)
 	}
 	return base64.RawURLEncoding.EncodeToString(b)
-}
-
-// home shows the splash when signed out and the identity when signed in.
-func (s *server) home(w http.ResponseWriter, r *http.Request) {
-	sess := s.current(r)
-	if sess == nil {
-		s.renderSplash(w)
-		return
-	}
-	s.renderIdentity(w, r, sess)
 }
 
 func (s *server) current(r *http.Request) *session {

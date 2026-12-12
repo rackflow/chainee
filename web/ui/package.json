@@ -1,0 +1,15 @@
+{
+  "name": "chainee-console-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt generate",
+    "preview": "nuxt preview"
+  },
+  "dependencies": {
+    "admin-lte": "^4.0.0",
+    "bootstrap": "^5.3.3",
+    "nuxt": "^4.0.0"
+  }
+}

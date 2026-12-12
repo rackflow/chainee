@@ -122,7 +122,9 @@ func (c *Client) do(ctx context.Context, method, path, token string, body any, o
 	if err != nil {
 		return fmt.Errorf("%s %s: reading the body: %w", method, path, err)
 	}
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+	// 2xx is success: Kubernetes answers 200, 201 and 202 depending on the verb and
+	// whether the object was admitted asynchronously
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return fmt.Errorf("%s %s: %d %s", method, path, resp.StatusCode, truncate(payload, 200))
 	}
 	if out == nil || len(payload) == 0 {

@@ -44,6 +44,15 @@ func (r *MemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 	if err != nil {
 		return r.state(ctx, &m, factoryv1.PhaseError, err.Error(), 0)
 	}
+	if subjectPK != "" {
+		// the directory knows them, so they may read their project. This is a
+		// separate grant from the forge: waiting for a first sign-in there would
+		// leave a project invisible to the person who just created it.
+		if err := r.ensureNamespaceRead(ctx, &m); err != nil {
+			return r.state(ctx, &m, factoryv1.PhaseError, err.Error(), 0)
+		}
+	}
+
 	if subjectPK == "" {
 		// the directory is authoritative: a human is created there, not here
 		return r.state(ctx, &m, factoryv1.PhasePending,
@@ -82,10 +91,6 @@ func (r *MemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 			"awaiting first single-sign-on login by "+username, 30*time.Second)
 	}
 	if err := forge.AddTeamMember(teamID, username); err != nil {
-		return r.state(ctx, &m, factoryv1.PhaseError, err.Error(), 0)
-	}
-
-	if err := r.ensureNamespaceRead(ctx, &m); err != nil {
 		return r.state(ctx, &m, factoryv1.PhaseError, err.Error(), 0)
 	}
 
