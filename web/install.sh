@@ -8,6 +8,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# the console's token and CA come from the cluster
+: "${KUBECONFIG:=/etc/rancher/k3s/k3s.yaml}"
+export KUBECONFIG
+
 BRICKS=../operator/bricks
 for f in addresses.env secrets.env; do
   [[ -f "$BRICKS/$f" ]] || { echo "missing $BRICKS/$f" >&2; exit 1; }
@@ -28,6 +32,13 @@ id -u chainee-console >/dev/null 2>&1 || useradd --system --no-create-home --she
 # permissions would break silently on an upgrade.
 install -d -o root -g root -m 0755 /etc/chainee
 install -o root -g root -m 0644 /var/lib/rancher/k3s/server/tls/server-ca.crt /etc/chainee/api-ca.crt
+
+# the console's own read-only identity. It cannot use a projected token because it is
+# not a pod, so it reads a long-lived one from a file only its account may read.
+kubectl -n factory-system get secret chainee-console-token -o jsonpath='{.data.token}' \
+  | base64 -d > /tmp/sa-token
+install -o chainee-console -g chainee-console -m 0400 /tmp/sa-token /etc/chainee/sa-token
+rm -f /tmp/sa-token
 
 envsubst < chainee-console.service.tmpl > /tmp/chainee-console.service
 install -o root -g root -m 0644 /tmp/chainee-console.service /etc/systemd/system/chainee-console.service

@@ -24,6 +24,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"chainee.org/chainee/web/internal/adapters/kube"
+	"chainee.org/chainee/web/internal/core"
 )
 
 type config struct {
@@ -34,6 +37,9 @@ type config struct {
 	Listen       string
 	APIServer    string // https://127.0.0.1:6443
 	APICAFile    string
+	// SATokenFile holds the console's own read-only token. It is a file rather
+	// than a projected token because the console is a host service, not a pod.
+	SATokenFile string
 
 	// discovered, not guessed: Authentik's authorize endpoint is global, not under
 	// the issuer's path, and hardcoding the layout is how this broke once already
@@ -53,6 +59,7 @@ func env(key, def string) string {
 // persistence, and a restart signs everyone out. That is the honest shape until
 // there is a reason to remember.
 type session struct {
+	ID         string
 	Username   string
 	Email      string
 	Groups     []string
@@ -62,11 +69,13 @@ type session struct {
 
 type server struct {
 	cfg    config
+	api    *kube.Client
 	http   *http.Client
 	client *http.Client // talks to the API server with the visitor's token
 
 	mu       sync.Mutex
 	sessions map[string]*session
+	cache    *core.MemoryCache
 	pending  map[string]string // state -> code verifier
 }
 
@@ -79,6 +88,7 @@ func main() {
 		Listen:       env("LISTEN", "127.0.0.1:8080"),
 		APIServer:    env("API_SERVER", "https://127.0.0.1:6443"),
 		APICAFile:    env("API_CA_FILE", "/var/lib/rancher/k3s/server/tls/server-ca.crt"),
+		SATokenFile:  env("SA_TOKEN_FILE", "/etc/chainee/sa-token"),
 	}
 	for name, v := range map[string]string{
 		"OIDC_ISSUER": cfg.Issuer, "OIDC_CLIENT_ID": cfg.ClientID,
@@ -105,11 +115,19 @@ func main() {
 		log.Fatalf("OIDC discovery: %v", err)
 	}
 
+	saToken, err := os.ReadFile(cfg.SATokenFile)
+	if err != nil {
+		log.Fatalf("cannot read the service account token: %v", err)
+	}
+	api := kube.New(cfg.APIServer, strings.TrimSpace(string(saToken)), apiClient(pool))
+
 	s := &server{
 		cfg:    cfg,
+		api:    api,
 		http:   &http.Client{Timeout: 15 * time.Second},
-		client: &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}},
+		client: apiClient(pool),
 		sessions: map[string]*session{},
+		cache:    core.NewMemoryCache(),
 		pending:  map[string]string{},
 	}
 
@@ -127,6 +145,14 @@ func main() {
 // secure marks cookies Secure. It is on by default; a local http run turns it off
 // with INSECURE_COOKIES=1, which is a debugging affordance and never a deployment.
 func (s *server) secure() bool { return os.Getenv("INSECURE_COOKIES") != "1" }
+
+// apiClient trusts exactly the cluster's CA, which is not in the system store.
+func apiClient(pool *x509.CertPool) *http.Client {
+	return &http.Client{
+		Timeout:   15 * time.Second,
+		Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}},
+	}
+}
 
 // discover reads the provider's metadata, so the endpoint layout is the issuer's
 // business rather than an assumption baked in here.
@@ -186,6 +212,7 @@ func (s *server) current(r *http.Request) *session {
 	if !ok || time.Now().After(sess.ExpiresAt) {
 		return nil
 	}
+	sess.ID = c.Value
 	return sess
 }
 
@@ -295,6 +322,7 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		delete(s.sessions, c.Value)
 		s.mu.Unlock()
+		s.cache.Drop("discovery:" + c.Value)
 	}
 	http.SetCookie(w, &http.Cookie{Name: "console", Value: "", Path: "/", MaxAge: -1, Secure: true, HttpOnly: true})
 	http.Redirect(w, r, s.cfg.EndSessionURL, http.StatusFound)

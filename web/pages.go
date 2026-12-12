@@ -4,7 +4,28 @@ import (
 	"context"
 	"html/template"
 	"net/http"
+	"time"
+
+	"chainee.org/chainee/web/internal/core"
 )
+
+// realClock is the only place the page asks what time it is, so discovery can be
+// tested with a clock that moves.
+type realClock struct{}
+
+func (realClock) Now() time.Time { return time.Now() }
+
+// core turns the http session into the one the core understands.
+func (s *session) core() core.Session {
+	return core.Session{
+		ID:          s.ID,
+		Email:       s.Email,
+		Username:    s.Username,
+		Groups:      s.Groups,
+		AccessToken: s.AccessToken,
+		ExpiresAt:   s.ExpiresAt,
+	}
+}
 
 // The pages are deliberately plain: one splash, one identity view. Styling comes
 // later, and a template that fits in a screen is easier to replace than one that
@@ -42,6 +63,12 @@ var page = template.Must(template.New("page").Parse(`<!doctype html>
     <dt>email</dt><dd>{{.Email}}</dd>
     <dt>groups</dt><dd><ul>{{range .Groups}}<li>{{.}}</li>{{end}}</ul></dd>
   </dl>
+  <h1 style="font-size:1.1rem">Your projects</h1>
+  {{if .Projects}}
+  <ul>{{range .Projects}}<li>{{.}}</li>{{end}}</ul>
+  {{else}}
+  <p>None. You are not a member of any project yet.</p>
+  {{end}}
   <h1 style="font-size:1.1rem">What you may do</h1>
   <table>
     <tr><th>verb</th><th>resource</th><th>allowed</th></tr>
@@ -86,8 +113,17 @@ func (s *server) renderSplash(w http.ResponseWriter) {
 }
 
 func (s *server) renderIdentity(w http.ResponseWriter, r *http.Request, sess *session) {
-	ctx, cancel := context.WithTimeout(r.Context(), 5e9)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
+
+	// discovery is the whole page: which projects this person is in, decided by the
+	// cluster with their own token, and cached for the window
+	disc, err := core.Discover(ctx, sess.core(), s.api, s.api, s.cache, realClock{})
+	if err != nil {
+		http.Error(w, "cannot ask the cluster what you may see: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+
 	perms := make([]permission, 0, len(probes))
 	for _, p := range probes {
 		name := p.Resource
@@ -103,6 +139,7 @@ func (s *server) renderIdentity(w http.ResponseWriter, r *http.Request, sess *se
 		"Username":    sess.Username,
 		"Email":       sess.Email,
 		"Groups":      sess.Groups,
+		"Projects":    disc.Projects,
 		"Permissions": perms,
 	})
 }

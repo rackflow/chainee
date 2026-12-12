@@ -1,0 +1,66 @@
+# What the console may read.
+#
+# The console runs outside the cluster, so its token lives in a file on the host.
+# That makes the size of this role the size of the worst case if the host is
+# compromised — which is why it is written out instead of using "*".
+#
+# Kubernetes RBAC has no negation: a wildcard cannot mean "everything except
+# secrets". So the role enumerates, and the omission of `secrets` is the point. The
+# console shows what runs and what is declared; it has no use for a credential.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: chainee-console
+  namespace: factory-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: chainee-console-read
+rules:
+  - apiGroups: ["factory.chainee.org"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources:
+      - pods
+      - services
+      - events
+      - configmaps
+      - namespaces
+      - persistentvolumeclaims
+      - replicationcontrollers
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods", "nodes"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: chainee-console-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: chainee-console-read
+subjects:
+  - kind: ServiceAccount
+    name: chainee-console
+    namespace: factory-system
+---
+# A token that does not expire: the console is a host service, not a pod, so it
+# cannot use a projected token. Rotating it means recreating this Secret.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: chainee-console-token
+  namespace: factory-system
+  annotations:
+    kubernetes.io/service-account.name: chainee-console
+type: kubernetes.io/service-account-token
