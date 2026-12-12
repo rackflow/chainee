@@ -1,0 +1,26 @@
+# What a project's members may read in its namespace.
+#
+# A project is a namespace, so access to a project is access to that namespace and
+# nothing else. The operator binds each Member to this role in their project's
+# namespace, as a User: their directory identity, not a group — a group would be a
+# third place to keep membership, and it would drift.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: chainee-project-reader
+rules:
+  - apiGroups: ["factory.chainee.org"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "configmaps", "events", "persistentvolumeclaims"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]

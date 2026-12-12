@@ -4,7 +4,11 @@ import (
 	"context"
 	"time"
 
+	rbacv1 "k8s.io/api/rbac/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -81,8 +85,45 @@ func (r *MemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 		return r.state(ctx, &m, factoryv1.PhaseError, err.Error(), 0)
 	}
 
+	if err := r.ensureNamespaceRead(ctx, &m); err != nil {
+		return r.state(ctx, &m, factoryv1.PhaseError, err.Error(), 0)
+	}
+
 	m.Status.SubjectIDs = map[string]string{"identity": subjectPK, "forge": username}
 	return r.state(ctx, &m, factoryv1.PhaseReady, "", 0)
+}
+
+// ensureNamespaceRead lets this person read their project, and only their project.
+//
+// A project is a namespace, so membership is namespace access. The subject is the
+// person's directory identity, bound directly: a directory group would be a second
+// place to keep the same fact, and the two would drift.
+func (r *MemberReconciler) ensureNamespaceRead(ctx context.Context, m *factoryv1.Member) error {
+	binding := &rbacv1.RoleBinding{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "chainee-reader-" + m.Name, Namespace: m.Namespace,
+			Labels: map[string]string{"factory/member": m.Name},
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: factoryv1.GroupVersion.String(), Kind: "Member",
+				Name: m.Name, UID: m.UID}}},
+		RoleRef: rbacv1.RoleRef{
+			APIGroup: rbacv1.GroupName, Kind: "ClusterRole", Name: "chainee-project-reader"},
+		Subjects: []rbacv1.Subject{{
+			APIGroup: rbacv1.GroupName, Kind: "User", Name: "oidc:" + m.Spec.Principal.Handle}},
+	}
+	err := r.Create(ctx, binding)
+	if err == nil || !apierrors.IsAlreadyExists(err) {
+		return err
+	}
+	// already there: read it and replace the parts we own, or a changed subject
+	// never lands
+	var existing rbacv1.RoleBinding
+	if err := r.Get(ctx, types.NamespacedName{Namespace: m.Namespace, Name: binding.Name}, &existing); err != nil {
+		return err
+	}
+	existing.RoleRef = binding.RoleRef
+	existing.Subjects = binding.Subjects
+	return r.Update(ctx, &existing)
 }
 
 func (r *MemberReconciler) state(ctx context.Context, m *factoryv1.Member, phase factoryv1.Phase,

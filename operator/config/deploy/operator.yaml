@@ -38,6 +38,10 @@ rules:
   - apiGroups: [""]
     resources: ["events"]
     verbs: ["get", "list", "watch"]
+  # grantable to project members: the console shows a project's logs
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get", "list", "watch"]
   - apiGroups: ["apps"]
     resources: ["deployments", "replicasets", "daemonsets"]
     verbs: ["get", "list", "watch"]
@@ -77,7 +81,7 @@ spec:
       serviceAccountName: operator
       containers:
         - name: operator
-          image: ${REGISTRY_IP}:5000/chainee/operator:v0.8.36
+          image: ${REGISTRY_IP}:5000/chainee/operator:v0.9.0
           imagePullPolicy: Always
           env:
             - name: FACTORY_IMAGE
