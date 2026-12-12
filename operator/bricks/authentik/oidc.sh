@@ -26,17 +26,12 @@ if [[ -z "${provider}" ]]; then
   echo "created oauth2 provider ${provider}"
 fi
 
-# scope mappings: the standard ones plus a groups claim
+# scope mappings: the standard three. `groups` is not added here — authentik's
+# default profile mapping already emits it, and a second mapping duplicates every
+# group in the token, which is what made it read beta-devs, gamma-devs, beta-devs.
 map() { curl -sf "${auth[@]}" "${API}/propertymappings/provider/scope/" \
         | jq -r --arg s "$1" '.results[] | select(.scope_name==$s) | .pk' | head -1; }
-groups=$(map groups)
-if [[ -z "${groups}" ]]; then
-  groups=$(curl -sf "${auth[@]}" -X POST "${API}/propertymappings/provider/scope/" -d '{
-      "name":"groups claim","scope_name":"groups",
-      "expression":"return {\"groups\": [g.name for g in request.user.ak_groups.all()]}"
-    }' | jq -r '.pk')
-fi
-mappings=$(printf '%s\n' "$(map openid)" "$(map email)" "$(map profile)" "${groups}" | jq -R . | jq -s 'map(select(. != ""))')
+mappings=$(printf '%s\n' "$(map openid)" "$(map email)" "$(map profile)" | jq -R . | jq -s 'map(select(. != ""))')
 
 curl -sf "${auth[@]}" -X PATCH "${API}/providers/oauth2/${provider}/" -d "{
     \"redirect_uris\":[{\"matching_mode\":\"strict\",\"url\":\"${FORGE}/user/oauth2/authentik/callback\"}],

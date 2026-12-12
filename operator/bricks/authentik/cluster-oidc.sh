@@ -19,17 +19,11 @@ issuer="${PUBLIC_SCHEME}://${IDENTITY_HOST}/application/o/${CLUSTER_SLUG}/"
 
 provider=$(curl -sf "${auth[@]}" "${API}/providers/oauth2/?name=${CLUSTER_SLUG}" | jq -r '.results[0].pk // empty')
 
-# the standard scopes plus a groups claim: Kubernetes authorises by group, so the
-# claim is the whole point of this provider
+# the standard scopes. Kubernetes authorises by group, and the groups claim arrives
+# with the profile mapping — authentik's default already emits it. Adding a second
+# mapping duplicates every group, which the API server then reports twice.
 map() { curl -sf "${auth[@]}" "${API}/propertymappings/provider/scope/" \
         | jq -r --arg s "$1" '.results[] | select(.scope_name==$s) | .pk' | head -1; }
-groups=$(map groups)
-if [[ -z "${groups}" ]]; then
-  groups=$(curl -sf "${auth[@]}" -X POST "${API}/propertymappings/provider/scope/" -d '{
-      "name":"groups claim","scope_name":"groups",
-      "expression":"return {\"groups\": [g.name for g in request.user.ak_groups.all()]}"
-    }' | jq -r '.pk')
-fi
 # Kubernetes refuses a bearer token whose email claim is not verified, and
 # Authentik's default email mapping hardcodes email_verified: false. Rather than
 # change a mapping every provider shares, this provider gets its own: the directory
@@ -42,7 +36,7 @@ if [[ -z "${verified}" ]]; then
       "expression":"return {\"email\": request.user.email, \"email_verified\": True}"
     }' | jq -r '.pk')
 fi
-mappings=$(printf '%s\n' "$(map openid)" "${verified}" "$(map profile)" "${groups}" | jq -R . | jq -s 'map(select(. != ""))')
+mappings=$(printf '%s\n' "$(map openid)" "${verified}" "$(map profile)" | jq -R . | jq -s 'map(select(. != ""))')
 
 if [[ -z "${provider}" ]]; then
   flow=$(curl -sf "${auth[@]}" "${API}/flows/instances/" | jq -r '.results[] | select(.designation=="authorization") | .pk' | head -1)
