@@ -14,3 +14,9 @@ node_modules/
 # brick configuration holds credentials and addresses: never committed
 operator/bricks/addresses.env
 operator/bricks/secrets.env
+
+# the front end's build output and dependencies
+web/ui/node_modules/
+web/ui/.output/
+web/ui/.nuxt/
+web/ui/dist/
