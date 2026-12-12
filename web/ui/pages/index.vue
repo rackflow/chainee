@@ -68,6 +68,20 @@ onMounted(load)
 </script>
 
 <template>
+  <div class="app-content-header">
+    <div class="container-fluid">
+      <div class="row">
+        <div class="col-sm-6"><h3 class="mb-0">Projects</h3></div>
+        <div class="col-sm-6">
+          <ol class="breadcrumb float-sm-end mb-0">
+            <li class="breadcrumb-item active">what you are a member of</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="app-content">
+    <div class="container-fluid">
   <div class="row">
     <div class="col-lg-8">
       <div class="card">
@@ -87,7 +101,9 @@ onMounted(load)
             </thead>
             <tbody>
               <tr v-for="p in projects" :key="p.name">
-                <td class="mono">{{ p.name }}</td>
+                <td class="mono">
+                  <NuxtLink :to="`/projects/${p.name}`">{{ p.name }}</NuxtLink>
+                </td>
                 <td>{{ p.team }}</td>
                 <td class="mono">{{ p.owner }}</td>
                 <td>
@@ -141,6 +157,8 @@ onMounted(load)
           </div>
         </form>
       </div>
+    </div>
+  </div>
     </div>
   </div>
 </template>

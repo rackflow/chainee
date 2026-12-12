@@ -160,3 +160,137 @@ func lastField(msg string) string {
 	}
 	return strings.TrimSpace(msg)
 }
+
+// listOf reads one namespaced collection and returns its items as raw maps, so the
+// caller can pick fields without a struct per kind.
+func (c *Client) listOf(ctx context.Context, token, namespace, resource string) ([]map[string]any, error) {
+	var out struct {
+		Items []map[string]any `json:"items"`
+	}
+	path := "/apis/factory.chainee.org/v1/namespaces/" + url.PathEscape(namespace) + "/" + resource
+	if err := c.do(ctx, "GET", path, token, nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Items, nil
+}
+
+// Get reads one project and the objects in its namespace.
+//
+// Six reads: the project, then one list per kind. They are separate because they are
+// separate kinds, and a project with no agents is not an error.
+func (c *Client) Get(ctx context.Context, s core.Session, name string) (core.ProjectDetail, error) {
+	var out projectResponse
+	err := c.do(ctx, "GET",
+		"/apis/factory.chainee.org/v1/namespaces/"+url.PathEscape(name)+"/projects/"+url.PathEscape(name),
+		s.AccessToken, nil, &out)
+	if err != nil {
+		return core.ProjectDetail{}, translate(err)
+	}
+	detail := core.ProjectDetail{
+		Project: core.Project{
+			Name: out.Metadata.Name, Team: out.Spec.Team, Owner: out.Spec.Owner.Handle,
+			Phase: out.Status.Phase, Message: out.Status.Message,
+		},
+	}
+
+	for _, kind := range []struct {
+		resource string
+		into     func([]map[string]any)
+	}{
+		{"members", func(items []map[string]any) {
+			for _, i := range items {
+				detail.Members = append(detail.Members, core.MemberRow{
+					Name:   str(i, "metadata", "name"),
+					Handle: str(i, "spec", "principal", "handle"),
+					Role:   str(i, "spec", "role"),
+					Phase:  str(i, "status", "phase"),
+				})
+			}
+		}},
+		{"repositories", func(items []map[string]any) {
+			for _, i := range items {
+				detail.Repositories = append(detail.Repositories, core.RepositoryRow{
+					Name:     str(i, "metadata", "name"),
+					Mode:     str(i, "spec", "mode"),
+					FullName: str(i, "status", "fullName"),
+					Upstream: str(i, "status", "upstream"),
+					Phase:    str(i, "status", "phase"),
+					Message:  str(i, "status", "message"),
+				})
+			}
+		}},
+		{"agents", func(items []map[string]any) {
+			for _, i := range items {
+				detail.Agents = append(detail.Agents, core.AgentRow{
+					Name:     str(i, "metadata", "name"),
+					Template: str(i, "spec", "template"),
+					Harness:  str(i, "spec", "harness"),
+					Phase:    str(i, "status", "phase"),
+					Revision: str(i, "status", "revision"),
+					SSHPort:  int32(num(i, "status", "sshPort")),
+					Message:  str(i, "status", "message"),
+				})
+			}
+		}},
+		{"rooms", func(items []map[string]any) {
+			for _, i := range items {
+				detail.Rooms = append(detail.Rooms, core.RoomRow{
+					Name:    str(i, "metadata", "name"),
+					Alias:   str(i, "status", "alias"),
+					Phase:   str(i, "status", "phase"),
+					Invited: len(list(i, "status", "invited")),
+				})
+			}
+		}},
+		{"agentcapabilities", func(items []map[string]any) {
+			for _, i := range items {
+				detail.Capabilities = append(detail.Capabilities, core.CapabilityRow{
+					Name:  str(i, "metadata", "name"),
+					Phase: str(i, "status", "phase"),
+					Hash:  str(i, "status", "hash"),
+				})
+			}
+		}},
+	} {
+		items, err := c.listOf(ctx, s.AccessToken, name, kind.resource)
+		if err != nil {
+			if isNotFound(err) {
+				// a kind that is not served is not a project that cannot be read
+				continue
+			}
+			return core.ProjectDetail{}, err
+		}
+		kind.into(items)
+	}
+	return detail, nil
+}
+
+// str walks a decoded object, returning "" when any step is missing: an absent field
+// and an empty one mean the same thing here.
+func str(obj map[string]any, path ...string) string {
+	v := walk(obj, path...)
+	s, _ := v.(string)
+	return s
+}
+
+func num(obj map[string]any, path ...string) float64 {
+	v, _ := walk(obj, path...).(float64)
+	return v
+}
+
+func list(obj map[string]any, path ...string) []any {
+	v, _ := walk(obj, path...).([]any)
+	return v
+}
+
+func walk(obj map[string]any, path ...string) any {
+	var cur any = obj
+	for _, key := range path {
+		m, ok := cur.(map[string]any)
+		if !ok {
+			return nil
+		}
+		cur = m[key]
+	}
+	return cur
+}

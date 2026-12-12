@@ -103,3 +103,77 @@ func ListProjects(ctx context.Context, s Session, store ProjectStore, namespaces
 	sort.Slice(projects, func(i, j int) bool { return projects[i].Name < projects[j].Name })
 	return projects, nil
 }
+
+// ProjectDetail is what a project contains: the object itself and the platform
+// objects declared in its namespace.
+//
+// It is one read of one namespace, because a project *is* a namespace: there is no
+// second place to look and no join to make.
+type ProjectDetail struct {
+	Project      Project         `json:"project"`
+	Members      []MemberRow     `json:"members"`
+	Repositories []RepositoryRow `json:"repositories"`
+	Agents       []AgentRow      `json:"agents"`
+	Rooms        []RoomRow       `json:"rooms"`
+	Capabilities []CapabilityRow `json:"capabilities"`
+}
+
+// MemberRow is one person in the project.
+type MemberRow struct {
+	Name   string `json:"name"`
+	Handle string `json:"handle"`
+	Role   string `json:"role"`
+	Phase  string `json:"phase"`
+}
+
+// RepositoryRow is one repository bound to the project.
+type RepositoryRow struct {
+	Name     string `json:"name"`
+	Mode     string `json:"mode"`
+	FullName string `json:"fullName,omitempty"`
+	Upstream string `json:"upstream,omitempty"`
+	Phase    string `json:"phase"`
+	Message  string `json:"message,omitempty"`
+}
+
+// AgentRow is one agent of the project.
+type AgentRow struct {
+	Name     string `json:"name"`
+	Template string `json:"template"`
+	Harness  string `json:"harness"`
+	Phase    string `json:"phase"`
+	Revision string `json:"revision,omitempty"`
+	SSHPort  int32  `json:"sshPort,omitempty"`
+	Message  string `json:"message,omitempty"`
+}
+
+// RoomRow is one room of the project.
+type RoomRow struct {
+	Name    string `json:"name"`
+	Alias   string `json:"alias,omitempty"`
+	Phase   string `json:"phase"`
+	Invited int    `json:"invited"`
+}
+
+// CapabilityRow is one capability an agent may use.
+type CapabilityRow struct {
+	Name  string `json:"name"`
+	Phase string `json:"phase"`
+	Hash  string `json:"hash,omitempty"`
+}
+
+// ProjectReader reads one project and what it holds. Separate from ProjectStore
+// because listing and reading a whole namespace are different questions.
+type ProjectReader interface {
+	Get(ctx context.Context, s Session, name string) (ProjectDetail, error)
+}
+
+// GetProject validates the name, then reads. A name that cannot exist is refused
+// without asking the cluster, so a typo in a URL costs nothing.
+func GetProject(ctx context.Context, s Session, store ProjectReader, name string) (ProjectDetail, error) {
+	name = strings.TrimSpace(name)
+	if !dnsLabel.MatchString(name) || len(name) > 63 {
+		return ProjectDetail{}, fmt.Errorf("%w: %q is not a project name", ErrInvalid, name)
+	}
+	return store.Get(ctx, s, name)
+}

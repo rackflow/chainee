@@ -21,13 +21,18 @@ import (
 // Client reads what exists (as the service account) and asks what a person may see
 // (as that person).
 type Client struct {
-	base      string
-	saToken   string
-	http      *http.Client
+	base    string
+	saToken string
+	http    *http.Client
 }
 
-// New builds a client against the API server at base.
+// New builds a client against the API server at base. A nil *http.Client means the
+// default one, so a caller that has no opinion about transport does not have to make
+// one up.
 func New(base, saToken string, h *http.Client) *Client {
+	if h == nil {
+		h = http.DefaultClient
+	}
 	return &Client{base: strings.TrimRight(base, "/"), saToken: saToken, http: h}
 }
 

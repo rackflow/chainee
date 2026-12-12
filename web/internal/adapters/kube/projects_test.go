@@ -230,3 +230,62 @@ func TestDeleteReportsAMissingProject(t *testing.T) {
 		t.Errorf("error = %v, want ErrNotFound", err)
 	}
 }
+
+func TestGetReadsTheProjectAndEveryKindInIt(t *testing.T) {
+	ns := "/apis/factory.chainee.org/v1/namespaces/billing/"
+	rec := &recorder{
+		status: map[string]int{},
+		reply: map[string]string{
+			"GET " + ns + "projects/billing":  `{"metadata":{"name":"billing"},"spec":{"team":"payments","owner":{"handle":"m@e.org"}},"status":{"phase":"Ready"}}`,
+			"GET " + ns + "members":           `{"items":[{"metadata":{"name":"mary"},"spec":{"principal":{"handle":"mary@example.org"},"role":"maintainer"},"status":{"phase":"Ready"}}]}`,
+			"GET " + ns + "repositories":      `{"items":[{"metadata":{"name":"api"},"spec":{"mode":"work"},"status":{"fullName":"billing/api","upstream":"https://forge/x.git","phase":"Ready"}}]}`,
+			"GET " + ns + "agents":            `{"items":[{"metadata":{"name":"billing-lead"},"spec":{"template":"code-worker","harness":"standard"},"status":{"phase":"Ready","revision":"abc123","sshPort":31111}}]}`,
+			"GET " + ns + "rooms":             `{"items":[{"metadata":{"name":"billing-general"},"status":{"alias":"#billing:example.org","phase":"Ready","invited":["@a","@b"]}}]}`,
+			"GET " + ns + "agentcapabilities": `{"items":[{"metadata":{"name":"read-namespace"},"status":{"phase":"Ready","hash":"deadbeef"}}]}`,
+		},
+	}
+	srv := httptest.NewServer(rec.handler(t))
+	defer srv.Close()
+	c := New(srv.URL, "server", srv.Client())
+
+	got, err := c.Get(context.Background(), core.Session{AccessToken: "u"}, "billing")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.Project.Team != "payments" || got.Project.Phase != "Ready" {
+		t.Errorf("project = %+v", got.Project)
+	}
+	if len(got.Members) != 1 || got.Members[0].Handle != "mary@example.org" {
+		t.Errorf("members = %+v", got.Members)
+	}
+	if len(got.Repositories) != 1 || got.Repositories[0].Upstream != "https://forge/x.git" {
+		t.Errorf("repositories = %+v", got.Repositories)
+	}
+	if len(got.Agents) != 1 || got.Agents[0].SSHPort != 31111 || got.Agents[0].Revision != "abc123" {
+		t.Errorf("agents = %+v", got.Agents)
+	}
+	if len(got.Rooms) != 1 || got.Rooms[0].Invited != 2 {
+		t.Errorf("rooms = %+v", got.Rooms)
+	}
+	if len(got.Capabilities) != 1 || got.Capabilities[0].Hash != "deadbeef" {
+		t.Errorf("capabilities = %+v", got.Capabilities)
+	}
+	for _, call := range rec.calls {
+		if call.Token != "Bearer u" {
+			t.Errorf("%s was read as %q, not as the person", call.Path, call.Token)
+		}
+	}
+}
+
+func TestGetReportsAMissingProject(t *testing.T) {
+	rec := &recorder{status: map[string]int{
+		"GET /apis/factory.chainee.org/v1/namespaces/billing/projects/billing": 404,
+	}, reply: map[string]string{}}
+	srv := httptest.NewServer(rec.handler(t))
+	defer srv.Close()
+	c := New(srv.URL, "server", srv.Client())
+
+	if _, err := c.Get(context.Background(), core.Session{AccessToken: "u"}, "billing"); !errors.Is(err, core.ErrNotFound) {
+		t.Errorf("error = %v, want ErrNotFound", err)
+	}
+}

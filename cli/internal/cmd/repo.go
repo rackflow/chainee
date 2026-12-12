@@ -33,7 +33,7 @@ history imported, or a plain name, which creates an empty repository.
   chainee repo add https://github.com/owner/project demo
   chainee repo add api demo
   chainee repo add api demo --url https://github.com/owner/project.git`,
-		Args:    cobra.ExactArgs(2),
+		Args: cobra.ExactArgs(2),
 		RunE: func(c *cobra.Command, args []string) error {
 			pc, err := clientFrom(c)
 			if err != nil {
@@ -54,7 +54,7 @@ history imported, or a plain name, which creates an empty repository.
 				return fmt.Errorf("cannot derive a repository name from %q: pass a name explicitly", args[0])
 			}
 			repo := &chaineev1.Repository{
-				TypeMeta:   metav1.TypeMeta{APIVersion: chaineev1.GroupVersion.String(), Kind: "Repository"},
+				TypeMeta: metav1.TypeMeta{APIVersion: chaineev1.GroupVersion.String(), Kind: "Repository"},
 				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: args[1],
 					Annotations: sourceAnnotation(url)},
 				Spec: chaineev1.RepositorySpec{Mode: mode, URL: url, CredentialsRef: credentials},

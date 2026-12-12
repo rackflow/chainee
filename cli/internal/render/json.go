@@ -3,7 +3,6 @@ package render
 import (
 	"encoding/json"
 	"io"
-
 )
 
 // JSON renders the report as JSON.

@@ -53,7 +53,6 @@ func printList(c *cobra.Command, format string, headers []string, rows []tuple) 
 	return w.Flush()
 }
 
-
 // noun builds a command grouping verbs for one kind, with synonyms so both the
 // plain word and the platform's internal kind are accepted.
 func noun(use string, aliases []string, short string, verbs ...*cobra.Command) *cobra.Command {

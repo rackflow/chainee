@@ -8,7 +8,6 @@ package render
 import (
 	"fmt"
 	"io"
-
 )
 
 // Renderer writes a report in one format.

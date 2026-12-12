@@ -8,3 +8,10 @@
 .notice { border-left: 3px solid #d0d7de; padding: .6rem .9rem; background: #f6f8fa; }
 .notice.warn { border-color: #d4a72c; background: #fdf6e3; }
 .notice.error { border-color: #cf222e; background: #fff0f0; }
+
+/* A repository address is longer than its column. It must break inside the cell
+   rather than run under the card beside it. */
+.card .table td,
+.card .table th {
+  overflow-wrap: anywhere;
+}

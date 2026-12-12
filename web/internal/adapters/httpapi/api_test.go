@@ -11,7 +11,10 @@ import (
 	"chainee.org/chainee/web/internal/core"
 )
 
-type stubSessions struct{ s core.Session; ok bool }
+type stubSessions struct {
+	s  core.Session
+	ok bool
+}
 
 func (f stubSessions) Current(*http.Request) (core.Session, bool) { return f.s, f.ok }
 
@@ -256,5 +259,89 @@ func TestDeleteForgetsTheCachedDiscovery(t *testing.T) {
 	}
 	if forgotten != 1 {
 		t.Errorf("forgotten %d times, want 1", forgotten)
+	}
+}
+
+type stubReader struct {
+	detail core.ProjectDetail
+	err    error
+}
+
+func (f stubReader) Get(context.Context, core.Session, string) (core.ProjectDetail, error) {
+	return f.detail, f.err
+}
+
+func detailAPI(r core.ProjectReader) http.Handler {
+	a := &API{
+		Sessions: stubSessions{s: core.Session{ID: "s1"}, ok: true},
+		Projects: &stubStore{},
+		Detail:   r,
+		Discover: func(context.Context, core.Session) (core.Discovery, error) { return core.Discovery{}, nil },
+	}
+	return a.Handler()
+}
+
+func TestGetProjectReturnsWhatItHolds(t *testing.T) {
+	h := detailAPI(stubReader{detail: core.ProjectDetail{
+		Project: core.Project{Name: "billing", Phase: "Ready"},
+		Members: []core.MemberRow{{Name: "mary", Handle: "mary@example.org", Role: "maintainer", Phase: "Ready"}},
+		Agents:  []core.AgentRow{{Name: "billing-lead", Template: "code-worker", Harness: "standard", Phase: "Ready"}},
+	}})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/projects/billing", nil))
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+	body := w.Body.String()
+	for _, want := range []string{`"billing"`, `"mary@example.org"`, `"billing-lead"`, `"members"`, `"agents"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body lacks %s: %s", want, body)
+		}
+	}
+}
+
+func TestGetProjectReportsNotFound(t *testing.T) {
+	h := detailAPI(stubReader{err: core.ErrNotFound})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/projects/missing", nil))
+
+	if w.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want 404", w.Code)
+	}
+}
+
+func TestGetProjectRefusesAnImpossibleName(t *testing.T) {
+	h := detailAPI(stubReader{})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/projects/NOT_A_NAME", nil))
+
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", w.Code)
+	}
+}
+
+func TestProjectRouteRejectsOtherMethods(t *testing.T) {
+	h := detailAPI(stubReader{})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("PUT", "/api/projects/billing", nil))
+
+	if w.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status = %d", w.Code)
+	}
+	if allow := w.Header().Get("Allow"); allow != "GET, DELETE" {
+		t.Errorf("Allow = %q", allow)
+	}
+}
+
+// The console adds no policy of its own: a person the cluster refuses is refused
+// here, and told so, without the console deciding anything.
+func TestGetProjectIsForbiddenWhenTheClusterSaysSo(t *testing.T) {
+	h := detailAPI(stubReader{err: core.ErrForbidden})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/projects/protonphoton", nil))
+
+	if w.Code != http.StatusForbidden {
+		t.Errorf("status = %d, want 403", w.Code)
 	}
 }

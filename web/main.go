@@ -21,6 +21,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -47,8 +49,8 @@ type config struct {
 
 	// discovered, not guessed: Authentik's authorize endpoint is global, not under
 	// the issuer's path, and hardcoding the layout is how this broke once already
-	AuthorizeURL string
-	TokenURL     string
+	AuthorizeURL  string
+	TokenURL      string
 	EndSessionURL string
 }
 
@@ -63,12 +65,12 @@ func env(key, def string) string {
 // persistence, and a restart signs everyone out. That is the honest shape until
 // there is a reason to remember.
 type session struct {
-	ID         string
-	Username   string
-	Email      string
-	Groups     []string
+	ID          string
+	Username    string
+	Email       string
+	Groups      []string
 	AccessToken string
-	ExpiresAt  time.Time
+	ExpiresAt   time.Time
 }
 
 type server struct {
@@ -127,10 +129,10 @@ func main() {
 	api := kube.New(cfg.APIServer, strings.TrimSpace(string(saToken)), apiClient(pool))
 
 	s := &server{
-		cfg:    cfg,
-		api:    api,
-		http:   &http.Client{Timeout: 15 * time.Second},
-		client: apiClient(pool),
+		cfg:      cfg,
+		api:      api,
+		http:     &http.Client{Timeout: 15 * time.Second},
+		client:   apiClient(pool),
 		sessions: map[string]*session{},
 		cache:    core.NewMemoryCache(),
 		pending:  map[string]string{},
@@ -139,6 +141,7 @@ func main() {
 	web := &httpapi.API{
 		Sessions: sessionPort{s},
 		Projects: s.api,
+		Detail:   s.api,
 		Discover: func(ctx context.Context, cs core.Session) (core.Discovery, error) {
 			return core.Discover(ctx, cs, s.api, s.api, s.cache, realClock{})
 		},
@@ -224,7 +227,36 @@ func (s *server) ui(w http.ResponseWriter, r *http.Request) {
 		_ = splash.Execute(w, nil)
 		return
 	}
-	http.FileServer(http.Dir(s.cfg.UIRoot)).ServeHTTP(w, r)
+	// A generated single-page app has no file for a route it could not know at build
+	// time, and a project created after the build is exactly that. Anything that is
+	// not a file and does not look like an asset is a route, so either the generated
+	// page or the app shell answers it.
+	if strings.Contains(path.Base(r.URL.Path), ".") {
+		http.FileServer(http.Dir(s.cfg.UIRoot)).ServeHTTP(w, r)
+		return
+	}
+	target := filepath.Join(s.cfg.UIRoot, filepath.Clean(r.URL.Path), "index.html")
+	if _, err := os.Stat(target); err != nil {
+		target = filepath.Join(s.cfg.UIRoot, "200.html")
+	}
+	// served by hand, not by the file server, which redirects any /index.html back to
+	// the directory and would loop or answer with nothing
+	s.serveFile(w, r, target)
+}
+
+func (s *server) serveFile(w http.ResponseWriter, r *http.Request, name string) {
+	f, err := os.Open(name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close() //nolint:errcheck // read-only
+	st, err := f.Stat()
+	if err != nil || st.IsDir() {
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeContent(w, r, filepath.Base(name), st.ModTime(), f)
 }
 
 func random(n int) string {

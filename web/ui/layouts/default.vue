@@ -77,24 +77,9 @@ const isAdmin = computed(() => (identity.value?.groups ?? []).includes('chainee-
       </div>
     </aside>
 
+    <!-- each page owns its header: the layout does not know what it is showing -->
     <main class="app-main">
-      <div class="app-content-header">
-        <div class="container-fluid">
-          <div class="row">
-            <div class="col-sm-6"><h3 class="mb-0">Projects</h3></div>
-            <div class="col-sm-6">
-              <ol class="breadcrumb float-sm-end mb-0">
-                <li class="breadcrumb-item active">what you are a member of</li>
-              </ol>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="app-content">
-        <div class="container-fluid">
-          <slot />
-        </div>
-      </div>
+      <slot />
     </main>
 
     <footer class="app-footer">

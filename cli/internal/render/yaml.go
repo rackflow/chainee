@@ -4,7 +4,6 @@ import (
 	"io"
 
 	"sigs.k8s.io/yaml"
-
 )
 
 // YAML renders the report as YAML.

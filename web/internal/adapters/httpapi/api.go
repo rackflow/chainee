@@ -23,6 +23,7 @@ type Session interface {
 type API struct {
 	Sessions Session
 	Projects core.ProjectStore
+	Detail   core.ProjectReader
 	Discover func(ctx context.Context, s core.Session) (core.Discovery, error)
 	// Forget drops this person's cached discovery. A write changes what they are in,
 	// and the cache that answers the menu would otherwise keep saying otherwise for
@@ -127,9 +128,25 @@ func (a *API) project(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.TrimPrefix(r.URL.Path, "/api/projects/")
+	if name == "" {
+		writeError(w, http.StatusBadRequest, "a project name is required")
+		return
+	}
+
+	if r.Method == http.MethodGet {
+		// what the project holds: one read of one namespace, as the person
+		detail, err := core.GetProject(r.Context(), s, a.Detail, name)
+		if err != nil {
+			writeError(w, statusFor(err), err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, detail)
+		return
+	}
+
 	if r.Method != http.MethodDelete {
-		w.Header().Set("Allow", http.MethodDelete)
-		writeError(w, http.StatusMethodNotAllowed, "use DELETE")
+		w.Header().Set("Allow", "GET, DELETE")
+		writeError(w, http.StatusMethodNotAllowed, "use GET or DELETE")
 		return
 	}
 	if !sameOrigin(r) {

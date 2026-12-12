@@ -101,12 +101,12 @@ func (m *Messaging) EnsureRoom(alias, name, topic string) (*Room, error) {
 		RoomID string `json:"room_id"`
 	}
 	err := m.call("POST", "/_matrix/client/v3/createRoom", map[string]any{
-		"name":             name,
-		"topic":            topic,
-		"preset":           "private_chat",
-		"room_alias_name":  alias,
-		"visibility":       "private",
-		"guest_access":     "forbidden",
+		"name":            name,
+		"topic":           topic,
+		"preset":          "private_chat",
+		"room_alias_name": alias,
+		"visibility":      "private",
+		"guest_access":    "forbidden",
 		"initial_state": []map[string]any{
 			{
 				"type":      "m.room.history_visibility",
