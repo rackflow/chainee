@@ -65,7 +65,7 @@ func TestMembersParsesNamespacesAndEmails(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("got %d members, want 3", len(got))
 	}
-	if got[0] != (core.Member{Namespace: "billing", Email: "mary@example.org"}) {
+	if got[0] != (core.Membership{Namespace: "billing", Email: "mary@example.org"}) {
 		t.Errorf("first member = %+v", got[0])
 	}
 }

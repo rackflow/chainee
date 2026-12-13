@@ -61,6 +61,24 @@ type ProjectList struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 
+type Budget struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+	Spec              BudgetSpec   `json:"spec"`
+	Status            BudgetStatus `json:"status,omitempty"`
+}
+
+// +kubebuilder:object:root=true
+
+type BudgetList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata,omitempty"`
+	Items           []Budget `json:"items"`
+}
+
+// +kubebuilder:object:root=true
+// +kubebuilder:subresource:status
+
 type Member struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

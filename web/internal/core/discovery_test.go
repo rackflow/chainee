@@ -11,12 +11,12 @@ import (
 // it can be tested without a cluster, a token, or a clock.
 
 type fakeDirectory struct {
-	members []Member
+	members []Membership
 	calls   int
 	err     error
 }
 
-func (f *fakeDirectory) Members(context.Context) ([]Member, error) {
+func (f *fakeDirectory) Members(context.Context) ([]Membership, error) {
 	f.calls++
 	return f.members, f.err
 }
@@ -36,7 +36,7 @@ type fakeClock struct{ now time.Time }
 func (f *fakeClock) Now() time.Time { return f.now }
 
 func fixture() (*fakeDirectory, *fakeAuthorizer, *fakeClock, Session) {
-	dir := &fakeDirectory{members: []Member{
+	dir := &fakeDirectory{members: []Membership{
 		{Namespace: "billing", Email: "mary@example.org"},
 		{Namespace: "checkout", Email: "mary@example.org"},
 		{Namespace: "checkout", Email: "isham@example.org"},

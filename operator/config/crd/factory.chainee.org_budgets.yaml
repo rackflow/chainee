@@ -1,0 +1,92 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.17.2
+  name: budgets.factory.chainee.org
+spec:
+  group: factory.chainee.org
+  names:
+    kind: Budget
+    listKind: BudgetList
+    plural: budgets
+    singular: budget
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              BudgetSpec is what a project may spend.
+
+              Tokens, per week. There is no currency: the only thing the platform can count is
+              what passes through the gateway, and money is a price list that changes without
+              the platform noticing.
+            properties:
+              amount:
+                description: |-
+                  Amount is tokens per week. Omitted means unlimited, which is not the same as
+                  zero: zero is a project that may do nothing.
+                format: int64
+                type: integer
+              owner:
+                description: |-
+                  Owner is the project whose spending this bounds. Derived by the operator from
+                  the namespace, never set by hand: two places to say who owns a budget is one
+                  place too many.
+                type: string
+              policy:
+                default: alert
+                description: |-
+                  Policy is what happens when the amount is spent. `alert` (the default) only
+                  reports; `block` stops the gateway from serving the project's model traffic.
+                enum:
+                - alert
+                - block
+                type: string
+            type: object
+          status:
+            properties:
+              consumption:
+                description: |-
+                  Consumption is the tokens spent in the current period. Zero until something
+                  measures it: no gateway, nothing counted.
+                format: int64
+                type: integer
+              message:
+                type: string
+              periodStart:
+                description: PeriodStart is the first instant of the current week,
+                  RFC 3339.
+                type: string
+              phase:
+                description: Phase is the common status phase.
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

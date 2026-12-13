@@ -1,0 +1,26 @@
+# What a project's maintainers may change inside its namespace.
+#
+# A developer looks; a maintainer changes. The difference is the Member's role, and
+# the operator binds one or the other — role as a permission, not a label.
+#
+# Deliberately absent:
+#   - namespaces: creating or deleting one is the console's business, and deleting a
+#     namespace destroys every agent, clone and volume in it
+#   - secrets: a maintainer may not read the project's credentials through the API
+#   - agents/status, and the other subresources: status is the operator's to write
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: chainee-project-maintainer
+rules:
+  - apiGroups: ["factory.chainee.org"]
+    resources: ["members", "repositories", "agents", "budgets", "agentcapabilities", "rooms"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["factory.chainee.org"]
+    resources: ["projects"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  # a repository may need its credentials changed, and a member may need a
+  # workspace secret; both are namespaced and both stay here
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]

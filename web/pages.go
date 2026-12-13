@@ -25,6 +25,12 @@ func (s *session) core() core.Session {
 	}
 }
 
+// splashData is all the splash says. One field, because the splash is one page: the
+// only thing that varies is whether the visitor was signed out or timed out.
+type splashData struct {
+	Ended bool
+}
+
 // splash is the only page the server renders. Everything after sign-in is the front
 // end talking to /api, so there is exactly one template to keep, and it fits on a
 // screen.
@@ -51,7 +57,8 @@ var splash = template.Must(template.New("splash").Parse(`<!doctype html>
 <body>
 <main>
   <h1>chainee</h1>
-  <p>Sign in to see the platform as your own permissions allow.</p>
+  {{if .Ended}}<p>Your session ended. Sign in again to carry on.</p>
+  {{else}}<p>Sign in to see the platform as your own permissions allow.</p>{{end}}
   <a class="button" href="/login">Sign in</a>
   <footer>One identity for the platform, the forge and the chat.</footer>
 </main>

@@ -242,6 +242,24 @@ func (c *Client) Get(ctx context.Context, s core.Session, name string) (core.Pro
 				})
 			}
 		}},
+		{"budgets", func(items []map[string]any) {
+			for _, i := range items {
+				row := core.BudgetRow{
+					Name:        str(i, "metadata", "name"),
+					Policy:      str(i, "spec", "policy"),
+					Phase:       str(i, "status", "phase"),
+					Consumption: int64(num(i, "status", "consumption")),
+					Message:     str(i, "status", "message"),
+				}
+				// absent amount means unlimited, and it must stay absent: a zero here
+				// would read as a project that may do nothing
+				if v, ok := walk(i, "spec", "amount").(float64); ok {
+					amount := int64(v)
+					row.Amount = &amount
+				}
+				detail.Budgets = append(detail.Budgets, row)
+			}
+		}},
 		{"agentcapabilities", func(items []map[string]any) {
 			for _, i := range items {
 				detail.Capabilities = append(detail.Capabilities, core.CapabilityRow{

@@ -60,6 +60,7 @@ func main() {
 		&controllers.AgentReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(),
 			Platform: platform, NodeIP: nodeIP, Image: image, DockerHost: dockerHost},
 		&controllers.RoomReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Platform: platform},
+		&controllers.BudgetReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
 		&controllers.CapabilityReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(),
 			Platform: &controllers.AgentReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Platform: platform}},
 	}

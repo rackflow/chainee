@@ -18,8 +18,10 @@ type Session struct {
 	ExpiresAt   time.Time
 }
 
-// Member is one person's membership of one project, as the platform records it.
-type Member struct {
+// Membership is one person's membership of one project, as the platform records it:
+// a namespace, and the address of the person in it. Nothing else is needed to answer
+// which projects somebody is in.
+type Membership struct {
 	Namespace string
 	Email     string
 }
@@ -28,7 +30,7 @@ type Member struct {
 // "which memberships are recorded", never "what may this person see" — that is the
 // Authorizer's question, asked with their token.
 type Directory interface {
-	Members(ctx context.Context) ([]Member, error)
+	Members(ctx context.Context) ([]Membership, error)
 }
 
 // Authorizer asks the cluster what a person may do. Its answers are the

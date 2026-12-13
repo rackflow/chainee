@@ -114,6 +114,7 @@ type ProjectDetail struct {
 	Members      []MemberRow     `json:"members"`
 	Repositories []RepositoryRow `json:"repositories"`
 	Agents       []AgentRow      `json:"agents"`
+	Budgets      []BudgetRow     `json:"budgets"`
 	Rooms        []RoomRow       `json:"rooms"`
 	Capabilities []CapabilityRow `json:"capabilities"`
 }
@@ -153,6 +154,16 @@ type RoomRow struct {
 	Alias   string `json:"alias,omitempty"`
 	Phase   string `json:"phase"`
 	Invited int    `json:"invited"`
+}
+
+// BudgetRow is what a project may spend, and what is known about its spending.
+type BudgetRow struct {
+	Name        string `json:"name"`
+	Amount      *int64 `json:"amount"`
+	Policy      string `json:"policy"`
+	Phase       string `json:"phase"`
+	Consumption int64  `json:"consumption"`
+	Message     string `json:"message,omitempty"`
 }
 
 // CapabilityRow is one capability an agent may use.

@@ -21,6 +21,7 @@ func addKnownTypes(s *runtime.Scheme) error {
 		&Team{}, &TeamList{},
 		&Project{}, &ProjectList{},
 		&Member{}, &MemberList{},
+		&Budget{}, &BudgetList{},
 		&Repository{}, &RepositoryList{},
 		&Template{}, &TemplateList{},
 		&Harness{}, &HarnessList{},

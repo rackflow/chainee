@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -48,7 +49,7 @@ func (r *MemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 		// the directory knows them, so they may read their project. This is a
 		// separate grant from the forge: waiting for a first sign-in there would
 		// leave a project invisible to the person who just created it.
-		if err := r.ensureNamespaceRead(ctx, &m); err != nil {
+		if err := r.ensureNamespaceGrant(ctx, &m); err != nil {
 			return r.state(ctx, &m, factoryv1.PhaseError, err.Error(), 0)
 		}
 	}
@@ -98,24 +99,43 @@ func (r *MemberReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 	return r.state(ctx, &m, factoryv1.PhaseReady, "", 0)
 }
 
-// ensureNamespaceRead lets this person read their project, and only their project.
+// ensureNamespaceGrant lets this person use their project, and only their project.
 //
 // A project is a namespace, so membership is namespace access. The subject is the
 // person's directory identity, bound directly: a directory group would be a second
 // place to keep the same fact, and the two would drift.
-func (r *MemberReconciler) ensureNamespaceRead(ctx context.Context, m *factoryv1.Member) error {
+//
+// The role decides how much: a developer may read the namespace, a maintainer may
+// change what is in it. One binding either way, so changing a role replaces the
+// binding rather than adding a second one.
+func (r *MemberReconciler) ensureNamespaceGrant(ctx context.Context, m *factoryv1.Member) error {
+	role := "chainee-project-reader"
+	if m.Spec.Role == "maintainer" {
+		role = "chainee-project-maintainer"
+	}
 	binding := &rbacv1.RoleBinding{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: "chainee-reader-" + m.Name, Namespace: m.Namespace,
-			Labels: map[string]string{"factory/member": m.Name},
+			Name:      grantName(role, m.Name),
+			Namespace: m.Namespace,
+			Labels:    map[string]string{"factory/member": m.Name},
 			OwnerReferences: []metav1.OwnerReference{{
 				APIVersion: factoryv1.GroupVersion.String(), Kind: "Member",
 				Name: m.Name, UID: m.UID}}},
 		RoleRef: rbacv1.RoleRef{
-			APIGroup: rbacv1.GroupName, Kind: "ClusterRole", Name: "chainee-project-reader"},
+			APIGroup: rbacv1.GroupName, Kind: "ClusterRole", Name: role},
 		Subjects: []rbacv1.Subject{{
 			APIGroup: rbacv1.GroupName, Kind: "User", Name: "oidc:" + m.Spec.Principal.Handle}},
 	}
+	// the binding the role no longer calls for is removed, or a demotion would keep
+	// its powers
+	for _, stale := range []string{grantName("chainee-project-reader", m.Name), grantName("chainee-project-maintainer", m.Name)} {
+		if stale == binding.Name {
+			continue
+		}
+		_ = r.Delete(ctx, &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{
+			Name: stale, Namespace: m.Namespace}})
+	}
+
 	err := r.Create(ctx, binding)
 	if err == nil || !apierrors.IsAlreadyExists(err) {
 		return err
@@ -129,6 +149,12 @@ func (r *MemberReconciler) ensureNamespaceRead(ctx context.Context, m *factoryv1
 	existing.RoleRef = binding.RoleRef
 	existing.Subjects = binding.Subjects
 	return r.Update(ctx, &existing)
+}
+
+// grantName is one binding per member per role, so a role change replaces the
+// binding instead of leaving the old one behind.
+func grantName(role, member string) string {
+	return "chainee-" + strings.TrimPrefix(role, "chainee-project-") + "-" + member
 }
 
 func (r *MemberReconciler) state(ctx context.Context, m *factoryv1.Member, phase factoryv1.Phase,

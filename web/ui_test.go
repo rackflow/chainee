@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -90,5 +91,18 @@ func TestUIServesAGeneratedPage(t *testing.T) {
 	}
 	if body := get(s, "/projects/billing", true).Body.String(); body != "that project" {
 		t.Errorf("body = %q", body)
+	}
+}
+
+// A session that ended says so, rather than looking like a first visit: the person
+// did nothing wrong and needs to know why they are back here.
+func TestUIExpiredSessionExplainsItself(t *testing.T) {
+	s, _ := newTestServer(t)
+	body := get(s, "/?ended=1", false).Body.String()
+	if !strings.Contains(body, "session ended") {
+		t.Errorf("splash does not mention the session: %s", body)
+	}
+	if strings.Contains(get(s, "/", false).Body.String(), "session ended") {
+		t.Error("a plain visit claims a session ended")
 	}
 }

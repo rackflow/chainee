@@ -142,6 +142,8 @@ func main() {
 		Sessions: sessionPort{s},
 		Projects: s.api,
 		Detail:   s.api,
+		Editor:   s.api,
+		Catalog:  s.api.Catalog,
 		Discover: func(ctx context.Context, cs core.Session) (core.Discovery, error) {
 			return core.Discover(ctx, cs, s.api, s.api, s.cache, realClock{})
 		},
@@ -224,7 +226,8 @@ func (p sessionPort) Current(r *http.Request) (core.Session, bool) {
 func (s *server) ui(w http.ResponseWriter, r *http.Request) {
 	if s.current(r) == nil {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_ = splash.Execute(w, nil)
+		w.Header().Set("Cache-Control", "private, no-store")
+		_ = splash.Execute(w, splashData{Ended: r.URL.Query().Get("ended") != ""})
 		return
 	}
 	// A generated single-page app has no file for a route it could not know at build

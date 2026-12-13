@@ -1,0 +1,324 @@
+package core
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
+)
+
+// This file is the console's half of administering a project: adding people, code,
+// agents and a budget.
+//
+// It validates what can be judged without the cluster and nothing else. What a person
+// may change is the cluster's answer, given to their own token — there is no policy
+// here, and that is deliberate: a second place to say who may do what is a second
+// place to be wrong.
+
+// Member is one person's membership of one project.
+type Member struct {
+	Name   string `json:"name"`
+	Handle string `json:"handle"`
+	Role   string `json:"role"`
+	Phase  string `json:"phase"`
+}
+
+// NewMember is a person being added. The handle is their directory address: it is
+// what identifies them, and it is not invented here.
+type NewMember struct {
+	Handle string `json:"handle"`
+	Role   string `json:"role"`
+}
+
+// Repository is one repository bound to the project.
+type Repository struct {
+	Name    string `json:"name"`
+	Mode    string `json:"mode"`
+	URL     string `json:"url,omitempty"`
+	Phase   string `json:"phase"`
+	Message string `json:"message,omitempty"`
+}
+
+// NewRepository is a repository being added. An empty URL means "create it empty in
+// the project's forge organisation"; a URL means "clone this".
+type NewRepository struct {
+	Name string `json:"name"`
+	Mode string `json:"mode"`
+	URL  string `json:"url,omitempty"`
+}
+
+// Agent is one agent of the project.
+type Agent struct {
+	Name         string   `json:"name"`
+	Template     string   `json:"template"`
+	Harness      string   `json:"harness"`
+	Capabilities []string `json:"capabilities,omitempty"`
+	Phase        string   `json:"phase"`
+	Message      string   `json:"message,omitempty"`
+}
+
+// NewAgent is an agent being added: a behaviour, an execution, and the powers it is
+// given. Grants attach to the instance, never the template.
+type NewAgent struct {
+	Name         string   `json:"name"`
+	Template     string   `json:"template"`
+	Harness      string   `json:"harness"`
+	Capabilities []string `json:"capabilities,omitempty"`
+}
+
+// Budget is what a project may spend, in tokens per week.
+type Budget struct {
+	Name    string `json:"name"`
+	Amount  *int64 `json:"amount"` // nil means unlimited
+	Policy  string `json:"policy"`
+	Phase   string `json:"phase"`
+	Message string `json:"message,omitempty"`
+}
+
+// NewBudget is a budget being declared. The pointer keeps "unlimited" and "zero"
+// apart: one is a project with no limit, the other a project that may do nothing.
+type NewBudget struct {
+	Name   string `json:"name"`
+	Amount *int64 `json:"amount,omitempty"`
+	Policy string `json:"policy,omitempty"`
+}
+
+// Roles are the two the platform understands. A role is a permission: it decides
+// whether this person may change the project's objects or only look at them.
+const (
+	RoleMaintainer = "maintainer"
+	RoleDeveloper  = "developer"
+)
+
+// Modes are what a repository is for. A work repository is cloned into every
+// session and is what agents write to; a reference one is read.
+const (
+	ModeWork      = "work"
+	ModeReference = "reference"
+)
+
+// Policies say what happens when a budget is spent.
+const (
+	PolicyAlert = "alert"
+	PolicyBlock = "block"
+)
+
+// Catalog is what a new agent may be built from: the behaviours and the executions
+// the platform offers. Read-only, and not a permission of its own.
+type Catalog struct {
+	Templates []CatalogEntry `json:"templates"`
+	Harnesses []CatalogEntry `json:"harnesses"`
+}
+
+// CatalogEntry is one choice, with a word about what it is.
+type CatalogEntry struct {
+	Name   string `json:"name"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// ProjectEditor is the cluster as this file needs it, every call made as the person.
+//
+// CreateMember answers with the name the member got: two people can share a local
+// part across domains, so the store may append a suffix and the console must report
+// what actually exists.
+type ProjectEditor interface {
+	CreateMember(ctx context.Context, s Session, project string, m Member) (name string, err error)
+	SetMemberRole(ctx context.Context, s Session, project, name, role string) (newName string, err error)
+	CreateRepository(ctx context.Context, s Session, project string, r Repository) error
+	CreateAgent(ctx context.Context, s Session, project string, a Agent) error
+	CreateBudget(ctx context.Context, s Session, project string, b Budget) error
+	SetBudget(ctx context.Context, s Session, project, name string, amount *int64, policy string) error
+	// DeleteObject removes one object of one kind in the project's namespace.
+	DeleteObject(ctx context.Context, s Session, project, kind, name string) error
+}
+
+// Kinds the console may delete. A list, not a free string: the adapter builds a URL
+// out of it, and an invented kind would be a request nobody meant.
+var deletable = map[string]bool{
+	"members":      true,
+	"repositories": true,
+	"agents":       true,
+	"budgets":      true,
+}
+
+// memberLabel turns a handle into an object name. The handle is what people say; the
+// name is what Kubernetes needs, so it is derived the one way a DNS label allows.
+func memberLabel(handle string) string {
+	local := handle
+	if at := strings.Index(handle, "@"); at >= 0 {
+		local = handle[:at]
+	}
+	lower := strings.ToLower(local)
+	var b strings.Builder
+	lastDash := false
+	for _, r := range lower {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+			lastDash = false
+		case !lastDash && b.Len() > 0:
+			b.WriteRune('-')
+			lastDash = true
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+	if len(out) > 50 {
+		out = strings.Trim(out[:50], "-")
+	}
+	if out == "" {
+		// a handle that carries no usable characters still has to become something
+		// stable, and the handle itself is stable
+		return "member"
+	}
+	return out
+}
+
+var emailish = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
+
+// AddMember validates, then adds. The directory owns people: a handle that does not
+// exist there is reported by the operator, not invented here.
+func AddMember(ctx context.Context, s Session, editor ProjectEditor, project string, in NewMember) (Member, error) {
+	in.Handle = strings.ToLower(strings.TrimSpace(in.Handle))
+	in.Role = strings.TrimSpace(in.Role)
+	if !emailish.MatchString(in.Handle) {
+		return Member{}, fmt.Errorf("%w: %q is not an address; a person is identified by their directory address", ErrInvalid, in.Handle)
+	}
+	if !validRole(in.Role) {
+		return Member{}, fmt.Errorf("%w: role %q must be %s or %s", ErrInvalid, in.Role, RoleMaintainer, RoleDeveloper)
+	}
+	name, err := editor.CreateMember(ctx, s, project, Member{
+		Name: memberLabel(in.Handle), Handle: in.Handle, Role: in.Role})
+	if err != nil {
+		return Member{}, err
+	}
+	if name == "" {
+		name = memberLabel(in.Handle)
+	}
+	return Member{Name: name, Handle: in.Handle, Role: in.Role, Phase: "Pending"}, nil
+}
+
+func validRole(role string) bool {
+	return role == RoleMaintainer || role == RoleDeveloper
+}
+
+// SetMemberRole changes what one person may do. The operator rebinds their access
+// from the role, so this is the only place it is written.
+func SetMemberRole(ctx context.Context, s Session, editor ProjectEditor, project, name, role string) error {
+	name, role = strings.TrimSpace(name), strings.TrimSpace(role)
+	if name == "" {
+		return fmt.Errorf("%w: a member name is required", ErrInvalid)
+	}
+	if !validRole(role) {
+		return fmt.Errorf("%w: role %q must be %s or %s", ErrInvalid, role, RoleMaintainer, RoleDeveloper)
+	}
+	_, err := editor.SetMemberRole(ctx, s, project, name, role)
+	return err
+}
+
+// AddRepository validates, then adds.
+func AddRepository(ctx context.Context, s Session, editor ProjectEditor, project string, in NewRepository) (Repository, error) {
+	in.Name = strings.TrimSpace(in.Name)
+	in.URL = strings.TrimSpace(in.URL)
+	in.Mode = strings.TrimSpace(in.Mode)
+	if in.Mode == "" {
+		in.Mode = ModeWork
+	}
+	if !dnsLabel.MatchString(in.Name) || len(in.Name) > 63 {
+		return Repository{}, fmt.Errorf("%w: name %q must be a lowercase DNS label", ErrInvalid, in.Name)
+	}
+	if in.Mode != ModeWork && in.Mode != ModeReference {
+		return Repository{}, fmt.Errorf("%w: mode %q must be %s or %s", ErrInvalid, in.Mode, ModeWork, ModeReference)
+	}
+	if in.URL != "" {
+		u, err := url.Parse(in.URL)
+		if err != nil || u.Scheme == "" || u.Host == "" {
+			return Repository{}, fmt.Errorf("%w: %q is not a URL to clone from", ErrInvalid, in.URL)
+		}
+	}
+	if err := editor.CreateRepository(ctx, s, project, Repository{Name: in.Name, Mode: in.Mode, URL: in.URL}); err != nil {
+		return Repository{}, err
+	}
+	return Repository{Name: in.Name, Mode: in.Mode, URL: in.URL, Phase: "Pending"}, nil
+}
+
+// AddAgent validates, then adds.
+func AddAgent(ctx context.Context, s Session, editor ProjectEditor, project string, in NewAgent) (Agent, error) {
+	in.Name = strings.TrimSpace(in.Name)
+	in.Template = strings.TrimSpace(in.Template)
+	in.Harness = strings.TrimSpace(in.Harness)
+	if !dnsLabel.MatchString(in.Name) || len(in.Name) > 63 {
+		return Agent{}, fmt.Errorf("%w: name %q must be a lowercase DNS label", ErrInvalid, in.Name)
+	}
+	if in.Template == "" {
+		return Agent{}, fmt.Errorf("%w: an agent needs a template: that is its behaviour", ErrInvalid)
+	}
+	if in.Harness == "" {
+		return Agent{}, fmt.Errorf("%w: an agent needs a harness: that is where it runs", ErrInvalid)
+	}
+	caps := make([]string, 0, len(in.Capabilities))
+	for _, c := range in.Capabilities {
+		if c = strings.TrimSpace(c); c != "" {
+			caps = append(caps, c)
+		}
+	}
+	if err := editor.CreateAgent(ctx, s, project, Agent{
+		Name: in.Name, Template: in.Template, Harness: in.Harness, Capabilities: caps}); err != nil {
+		return Agent{}, err
+	}
+	return Agent{Name: in.Name, Template: in.Template, Harness: in.Harness, Capabilities: caps, Phase: "Pending"}, nil
+}
+
+// AddBudget validates, then declares.
+//
+// Nothing enforces it: there is no gateway in the cluster, so consumption stays zero
+// and the budget is a declaration. Saying so here keeps the console from presenting
+// a limit as a fact.
+func AddBudget(ctx context.Context, s Session, editor ProjectEditor, project string, in NewBudget) (Budget, error) {
+	in.Name = strings.TrimSpace(in.Name)
+	in.Policy = strings.TrimSpace(in.Policy)
+	if in.Policy == "" {
+		in.Policy = PolicyAlert
+	}
+	if !dnsLabel.MatchString(in.Name) || len(in.Name) > 63 {
+		return Budget{}, fmt.Errorf("%w: name %q must be a lowercase DNS label", ErrInvalid, in.Name)
+	}
+	if in.Policy != PolicyAlert && in.Policy != PolicyBlock {
+		return Budget{}, fmt.Errorf("%w: policy %q must be %s or %s", ErrInvalid, in.Policy, PolicyAlert, PolicyBlock)
+	}
+	if in.Amount != nil && *in.Amount < 0 {
+		return Budget{}, fmt.Errorf("%w: a budget cannot spend less than nothing", ErrInvalid)
+	}
+	if err := editor.CreateBudget(ctx, s, project, Budget{Name: in.Name, Amount: in.Amount, Policy: in.Policy}); err != nil {
+		return Budget{}, err
+	}
+	return Budget{Name: in.Name, Amount: in.Amount, Policy: in.Policy, Phase: "Pending"}, nil
+}
+
+// SetBudget replaces the amount and the policy of an existing budget.
+func SetBudget(ctx context.Context, s Session, editor ProjectEditor, project, name string, amount *int64, policy string) error {
+	name, policy = strings.TrimSpace(name), strings.TrimSpace(policy)
+	if name == "" {
+		return fmt.Errorf("%w: a budget name is required", ErrInvalid)
+	}
+	if policy != PolicyAlert && policy != PolicyBlock {
+		return fmt.Errorf("%w: policy %q must be %s or %s", ErrInvalid, policy, PolicyAlert, PolicyBlock)
+	}
+	if amount != nil && *amount < 0 {
+		return fmt.Errorf("%w: a budget cannot spend less than nothing", ErrInvalid)
+	}
+	return editor.SetBudget(ctx, s, project, name, amount, policy)
+}
+
+// DeleteObject removes one member, repository, agent or budget.
+func DeleteObject(ctx context.Context, s Session, editor ProjectEditor, project, kind, name string) error {
+	kind = strings.TrimSpace(kind)
+	name = strings.TrimSpace(name)
+	if !deletable[kind] {
+		return fmt.Errorf("%w: %q is not something the console deletes", ErrInvalid, kind)
+	}
+	if !dnsLabel.MatchString(name) {
+		return fmt.Errorf("%w: %q is not an object name", ErrInvalid, name)
+	}
+	return editor.DeleteObject(ctx, s, project, kind, name)
+}

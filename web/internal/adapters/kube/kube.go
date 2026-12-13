@@ -58,14 +58,14 @@ type membersResponse struct {
 // One request, not one per project: the filter that decides what a given person may
 // see happens in the core, with their own token, and this call only supplies the
 // facts it filters.
-func (c *Client) Members(ctx context.Context) ([]core.Member, error) {
+func (c *Client) Members(ctx context.Context) ([]core.Membership, error) {
 	var out membersResponse
 	if err := c.do(ctx, "GET", "/apis/factory.chainee.org/v1/members", c.saToken, nil, &out); err != nil {
 		return nil, err
 	}
-	members := make([]core.Member, 0, len(out.Items))
+	members := make([]core.Membership, 0, len(out.Items))
 	for _, item := range out.Items {
-		members = append(members, core.Member{
+		members = append(members, core.Membership{
 			Namespace: item.Metadata.Namespace,
 			Email:     item.Spec.Principal.Handle,
 		})

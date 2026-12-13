@@ -7,6 +7,21 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `Budget` kind: tokens per week, `alert` or `block`, owner derived from the
+  namespace. The controller validates and reports; it does not enforce, and every
+  Ready budget says so.
+- Console: add, change and remove a project's members, repositories, agents and
+  budgets, each write made as the signed-in person.
+- `GET /api/catalog`: the templates and harnesses a new agent may be built from.
+- `chainee-project-maintainer` ClusterRole. `Member.spec.role` now decides it: a
+  maintainer may change the project's objects, a developer may look.
+
+### Changed
+
+- A session that ends mid-use sends the browser back to the splash, which says the
+  session ended. It used to leave an error over stale data.
+- The console's discovery record is now `core.Membership`, so `core.Member` can mean
+  what a Member is: a person in a project.
 - the console: a browser front door that signs a person in through the directory,
   asks the cluster what they may do, and shows the answer it got back
 - `AgentCapability`: one skill and the RBAC grant it needs, in one object

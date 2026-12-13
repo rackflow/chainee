@@ -24,6 +24,8 @@ type API struct {
 	Sessions Session
 	Projects core.ProjectStore
 	Detail   core.ProjectReader
+	Editor   core.ProjectEditor
+	Catalog  func(ctx context.Context) (core.Catalog, error)
 	Discover func(ctx context.Context, s core.Session) (core.Discovery, error)
 	// Forget drops this person's cached discovery. A write changes what they are in,
 	// and the cache that answers the menu would otherwise keep saying otherwise for
@@ -36,7 +38,8 @@ func (a *API) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/me", a.me)
 	mux.HandleFunc("/api/projects", a.projects)
-	mux.HandleFunc("/api/projects/", a.project)
+	mux.HandleFunc("/api/projects/", a.projectPath)
+	mux.HandleFunc("/api/catalog", a.catalog)
 	return mux
 }
 
@@ -201,4 +204,219 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// projectPath routes one project or one of the four kinds inside it.
+//
+// The path is read in segments rather than matched with a pattern because the kinds
+// share a shape: /api/projects/{project}/{kind}[/{name}]. A kind that is not one of
+// the four is a 404, not a guess.
+func (a *API) projectPath(w http.ResponseWriter, r *http.Request) {
+	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/projects/"), "/")
+	parts := strings.Split(rest, "/")
+	if len(parts) == 1 {
+		a.project(w, r)
+		return
+	}
+	project, kind := parts[0], parts[1]
+	name := ""
+	if len(parts) > 2 {
+		name = parts[2]
+	}
+	if len(parts) > 3 {
+		writeError(w, http.StatusNotFound, "no such path")
+		return
+	}
+
+	s, ok := a.Sessions.Current(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "not signed in")
+		return
+	}
+
+	// every kind here writes, so the origin check applies to all of them before
+	// anything is read from the body
+	if r.Method != http.MethodGet && !sameOrigin(r) {
+		writeError(w, http.StatusForbidden, "cross-origin write refused")
+		return
+	}
+
+	switch kind {
+	case "members":
+		a.members(w, r, s, project, name)
+	case "repositories":
+		a.repositories(w, r, s, project, name)
+	case "agents":
+		a.agents(w, r, s, project, name)
+	case "budgets":
+		a.budgets(w, r, s, project, name)
+	default:
+		writeError(w, http.StatusNotFound, "no such thing to administer: "+kind)
+	}
+}
+
+func (a *API) members(w http.ResponseWriter, r *http.Request, s core.Session, project, name string) {
+	switch {
+	case r.Method == http.MethodPost && name == "":
+		var in core.NewMember
+		if !decode(w, r, &in) {
+			return
+		}
+		m, err := core.AddMember(r.Context(), s, a.Editor, project, in)
+		if err != nil {
+			writeError(w, statusFor(err), err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, m)
+
+	case r.Method == http.MethodPatch && name != "":
+		var in struct {
+			Role string `json:"role"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := core.SetMemberRole(r.Context(), s, a.Editor, project, name, in.Role); err != nil {
+			writeError(w, statusFor(err), err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+
+	case r.Method == http.MethodDelete && name != "":
+		a.remove(w, r, s, project, "members", name)
+
+	default:
+		w.Header().Set("Allow", "POST, PATCH, DELETE")
+		writeError(w, http.StatusMethodNotAllowed, "use POST to add, PATCH to change a role, DELETE to remove")
+	}
+}
+
+func (a *API) repositories(w http.ResponseWriter, r *http.Request, s core.Session, project, name string) {
+	switch {
+	case r.Method == http.MethodPost && name == "":
+		var in core.NewRepository
+		if !decode(w, r, &in) {
+			return
+		}
+		repo, err := core.AddRepository(r.Context(), s, a.Editor, project, in)
+		if err != nil {
+			writeError(w, statusFor(err), err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, repo)
+
+	case r.Method == http.MethodDelete && name != "":
+		a.remove(w, r, s, project, "repositories", name)
+
+	default:
+		w.Header().Set("Allow", "POST, DELETE")
+		writeError(w, http.StatusMethodNotAllowed, "use POST to add, DELETE to remove")
+	}
+}
+
+func (a *API) agents(w http.ResponseWriter, r *http.Request, s core.Session, project, name string) {
+	switch {
+	case r.Method == http.MethodPost && name == "":
+		var in core.NewAgent
+		if !decode(w, r, &in) {
+			return
+		}
+		agent, err := core.AddAgent(r.Context(), s, a.Editor, project, in)
+		if err != nil {
+			writeError(w, statusFor(err), err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, agent)
+
+	case r.Method == http.MethodDelete && name != "":
+		a.remove(w, r, s, project, "agents", name)
+
+	default:
+		w.Header().Set("Allow", "POST, DELETE")
+		writeError(w, http.StatusMethodNotAllowed, "use POST to add, DELETE to remove")
+	}
+}
+
+func (a *API) budgets(w http.ResponseWriter, r *http.Request, s core.Session, project, name string) {
+	switch {
+	case r.Method == http.MethodPost && name == "":
+		var in core.NewBudget
+		if !decode(w, r, &in) {
+			return
+		}
+		b, err := core.AddBudget(r.Context(), s, a.Editor, project, in)
+		if err != nil {
+			writeError(w, statusFor(err), err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, b)
+
+	case r.Method == http.MethodPatch && name != "":
+		var in struct {
+			Amount *int64 `json:"amount"`
+			Policy string `json:"policy"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := core.SetBudget(r.Context(), s, a.Editor, project, name, in.Amount, in.Policy); err != nil {
+			writeError(w, statusFor(err), err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+
+	case r.Method == http.MethodDelete && name != "":
+		a.remove(w, r, s, project, "budgets", name)
+
+	default:
+		w.Header().Set("Allow", "POST, PATCH, DELETE")
+		writeError(w, http.StatusMethodNotAllowed, "use POST to declare, PATCH to change, DELETE to remove")
+	}
+}
+
+func (a *API) remove(w http.ResponseWriter, r *http.Request, s core.Session, project, kind, name string) {
+	if err := core.DeleteObject(r.Context(), s, a.Editor, project, kind, name); err != nil {
+		writeError(w, statusFor(err), err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// decode reads a bounded JSON body, answering 400 itself when it cannot.
+func decode(w http.ResponseWriter, r *http.Request, into any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(into); err != nil {
+		writeError(w, http.StatusBadRequest, "the body must be JSON: "+err.Error())
+		return false
+	}
+	return true
+}
+
+// catalog is the menu a new agent is built from. Read with the console's own identity
+// because the templates live outside every project, and they are not secrets.
+func (a *API) catalog(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.Sessions.Current(r); !ok {
+		writeError(w, http.StatusUnauthorized, "not signed in")
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeError(w, http.StatusMethodNotAllowed, "use GET")
+		return
+	}
+	if a.Catalog == nil {
+		writeJSON(w, http.StatusOK, core.Catalog{})
+		return
+	}
+	c, err := a.Catalog(r.Context())
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	if c.Templates == nil {
+		c.Templates = []core.CatalogEntry{}
+	}
+	if c.Harnesses == nil {
+		c.Harnesses = []core.CatalogEntry{}
+	}
+	writeJSON(w, http.StatusOK, c)
 }

@@ -3,13 +3,14 @@
 //
 // There is no separate call per section and no client-side filtering: the server
 // reads the namespace once, as this person, and this page lays it out.
-import type { ProjectDetail } from '~/composables/api'
+import type { Catalog, ProjectDetail } from '~/composables/api'
 
 const route = useRoute()
 const api = useApi()
 
 const name = computed(() => String(route.params.name))
 const detail = ref<ProjectDetail | null>(null)
+const catalog = ref<Catalog | null>(null)
 const loading = ref(true)
 const error = ref('')
 
@@ -25,7 +26,12 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  // the catalogue is the platform's own menu, not this project's data, so it is read
+  // once and does not need reloading when a project changes
+  catalog.value = await api.catalog().catch(() => null)
+  await load()
+})
 
 const empty = (rows: unknown[] | null | undefined) => !rows || rows.length === 0
 </script>
@@ -73,83 +79,26 @@ const empty = (rows: unknown[] | null | undefined) => !rows || rows.length === 0
           </div>
         </div>
 
-        <div class="row">
+        <div class="row g-3">
           <div class="col-lg-6">
-            <div class="card">
-              <div class="card-header"><h3 class="card-title">People</h3>
-                <div class="card-tools small text-muted">{{ detail.members?.length ?? 0 }}</div></div>
-              <div class="card-body p-0">
-                <p v-if="empty(detail.members)" class="p-3 mb-0">Nobody yet.</p>
-                <table v-else class="table table-sm mb-0">
-                  <thead><tr><th>Name</th><th>Address</th><th>Role</th><th>State</th></tr></thead>
-                  <tbody>
-                    <tr v-for="m in detail.members ?? []" :key="m.name">
-                      <td>{{ m.name }}</td>
-                      <td class="font-monospace small">{{ m.handle }}</td>
-                      <td>{{ m.role }}</td>
-                      <td class="text-nowrap" :class="`phase-${m.phase}`">{{ m.phase }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <PeopleCard :project="name" :members="detail.members" @changed="load" />
           </div>
-
           <div class="col-lg-6">
-            <div class="card">
-              <div class="card-header"><h3 class="card-title">Agents</h3>
-                <div class="card-tools small text-muted">{{ detail.agents?.length ?? 0 }}</div></div>
-              <div class="card-body p-0">
-                <p v-if="empty(detail.agents)" class="p-3 mb-0">No agent yet.</p>
-                <table v-else class="table table-sm mb-0">
-                  <thead><tr><th>Name</th><th>Behaviour</th><th>State</th></tr></thead>
-                  <tbody>
-                    <tr v-for="a in detail.agents ?? []" :key="a.name">
-                      <td class="font-monospace">{{ a.name }}</td>
-                      <td class="small">{{ a.template }} · {{ a.harness }}</td>
-                      <td class="text-nowrap">
-                        <span :class="`phase-${a.phase}`">{{ a.phase }}</span>
-                        <div class="small text-muted font-monospace">{{ a.revision }}</div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <AgentsCard :project="name" :agents="detail.agents" :capabilities="detail.capabilities"
+                        :catalog="catalog" @changed="load" />
           </div>
-
           <div class="col-12">
-            <div class="card">
-              <div class="card-header"><h3 class="card-title">Repositories</h3>
-                <div class="card-tools small text-muted">{{ detail.repositories?.length ?? 0 }}</div></div>
-              <div class="card-body p-0">
-                <p v-if="empty(detail.repositories)" class="p-3 mb-0">No repository yet.</p>
-                <table v-else class="table table-sm mb-0">
-                  <thead><tr><th>Name</th><th>From</th><th>State</th></tr></thead>
-                  <tbody>
-                    <tr v-for="r in detail.repositories ?? []" :key="r.name">
-                      <td class="font-monospace">{{ r.name }}</td>
-                      <td class="small">
-                        <div v-if="r.upstream" class="font-monospace">{{ r.upstream }}</div>
-                        <div class="text-muted">{{ r.mode }}</div>
-                      </td>
-                      <td class="text-nowrap">
-                        <span :class="`phase-${r.phase}`">{{ r.phase }}</span>
-                        <div v-if="r.message" class="small text-muted">{{ r.message }}</div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <RepositoriesCard :project="name" :repositories="detail.repositories" @changed="load" />
           </div>
-
           <div class="col-lg-6">
-            <div class="card">
+            <BudgetsCard :project="name" :budgets="detail.budgets" @changed="load" />
+          </div>
+          <div class="col-lg-6">
+            <div class="card h-100">
               <div class="card-header"><h3 class="card-title">Rooms</h3>
                 <div class="card-tools small text-muted">{{ detail.rooms?.length ?? 0 }}</div></div>
               <div class="card-body p-0">
-                <p v-if="empty(detail.rooms)" class="p-3 mb-0">No room yet.</p>
+                <p v-if="empty(detail.rooms)" class="p-3 mb-0 text-muted">No room yet.</p>
                 <ul v-else class="list-group list-group-flush">
                   <li v-for="r in detail.rooms ?? []" :key="r.name" class="list-group-item d-flex justify-content-between">
                     <span class="font-monospace small">{{ r.alias || r.name }}</span>
@@ -159,20 +108,19 @@ const empty = (rows: unknown[] | null | undefined) => !rows || rows.length === 0
               </div>
             </div>
           </div>
-
-          <div class="col-lg-6">
+          <div class="col-12">
             <div class="card">
               <div class="card-header"><h3 class="card-title">Capabilities</h3>
                 <div class="card-tools small text-muted">{{ detail.capabilities?.length ?? 0 }}</div></div>
               <div class="card-body p-0">
-                <p v-if="empty(detail.capabilities)" class="p-3 mb-0">No capability declared.</p>
+                <p v-if="empty(detail.capabilities)" class="p-3 mb-0 text-muted">No capability declared.</p>
                 <table v-else class="table table-sm mb-0">
                   <thead><tr><th>Name</th><th>Content</th><th>State</th></tr></thead>
                   <tbody>
-                    <tr v-for="c in detail.capabilities ?? []" :key="c.name">
-                      <td class="font-monospace">{{ c.name }}</td>
-                      <td class="font-monospace small text-muted">{{ c.hash }}</td>
-                      <td :class="`phase-${c.phase}`">{{ c.phase }}</td>
+                    <tr v-for="cap in detail.capabilities ?? []" :key="cap.name">
+                      <td class="font-monospace">{{ cap.name }}</td>
+                      <td class="font-monospace small text-muted">{{ cap.hash }}</td>
+                      <td class="text-nowrap" :class="`phase-${cap.phase}`">{{ cap.phase }}</td>
                     </tr>
                   </tbody>
                 </table>

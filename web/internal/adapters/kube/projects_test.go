@@ -289,3 +289,201 @@ func TestGetReportsAMissingProject(t *testing.T) {
 		t.Errorf("error = %v, want ErrNotFound", err)
 	}
 }
+
+// ---- writes --------------------------------------------------------------
+
+func newAdminClient(t *testing.T, rec *recorder) *Client {
+	t.Helper()
+	srv := httptest.NewServer(rec.handler(t))
+	t.Cleanup(srv.Close)
+	return New(srv.URL, "server", srv.Client())
+}
+
+func TestCreateMemberWritesTheHandleAndTheRole(t *testing.T) {
+	rec := &recorder{
+		status: map[string]int{},
+		reply:  map[string]string{"POST /apis/factory.chainee.org/v1/namespaces/billing/members": `{"metadata":{"name":"mary-jane"}}`},
+	}
+	c := newAdminClient(t, rec)
+	name, err := c.CreateMember(context.Background(), core.Session{AccessToken: "u"}, "billing",
+		core.Member{Name: "mary-jane", Handle: "mary.jane@example.org", Role: "maintainer"})
+	if err != nil {
+		t.Fatalf("CreateMember: %v", err)
+	}
+	if name != "mary-jane" {
+		t.Errorf("name = %q, want what the cluster answered", name)
+	}
+	call := rec.calls[len(rec.calls)-1]
+	if call.Token != "Bearer u" {
+		t.Errorf("written as %q, not as the person", call.Token)
+	}
+	for _, want := range []string{`"handle":"mary.jane@example.org"`, `"role":"maintainer"`, `"kind":"Member"`} {
+		if !strings.Contains(call.Body, want) {
+			t.Errorf("body lacks %s: %s", want, call.Body)
+		}
+	}
+}
+
+// Two people can share a local part across domains. The second one must not be told
+// "already exists": they are a different person, and the object name is only where
+// they live.
+func TestCreateMemberTakesTheNextFreeName(t *testing.T) {
+	rec := &recorder{
+		status: map[string]int{
+			"POST /apis/factory.chainee.org/v1/namespaces/billing/members": 409,
+		},
+		reply: map[string]string{
+			// the first answer is a conflict for every call; the recorder cannot vary
+			// per attempt, so the name is checked on the body of the first retry below
+		},
+	}
+	c := newAdminClient(t, rec)
+	if _, err := c.CreateMember(context.Background(), core.Session{AccessToken: "u"}, "billing",
+		core.Member{Name: "mary", Handle: "mary@a.org", Role: "developer"}); err == nil {
+		t.Error("a name that stays taken must be reported, not silently looped")
+	}
+	if len(rec.calls) < 2 {
+		t.Fatalf("only %d calls: no retry was attempted", len(rec.calls))
+	}
+	if !strings.Contains(rec.calls[1].Body, `"name":"mary-2"`) {
+		t.Errorf("retry body = %s", rec.calls[1].Body)
+	}
+}
+
+func TestSetMemberRoleReadsThenWrites(t *testing.T) {
+	rec := &recorder{
+		status: map[string]int{},
+		reply: map[string]string{
+			"GET /apis/factory.chainee.org/v1/namespaces/billing/members/mary": `{"apiVersion":"factory.chainee.org/v1","kind":"Member","metadata":{"name":"mary","namespace":"billing","resourceVersion":"7"},"spec":{"principal":{"handle":"mary@example.org"},"role":"maintainer"}}`,
+		},
+	}
+	c := newAdminClient(t, rec)
+	if _, err := c.SetMemberRole(context.Background(), core.Session{AccessToken: "u"}, "billing", "mary", "developer"); err != nil {
+		t.Fatalf("SetMemberRole: %v", err)
+	}
+	if len(rec.calls) != 2 || rec.calls[0].Method != "GET" || rec.calls[1].Method != "PUT" {
+		t.Fatalf("calls = %v", rec.calls)
+	}
+	put := rec.calls[1].Body
+	// the handle survives the role change: only the role was meant to change
+	if !strings.Contains(put, `"handle":"mary@example.org"`) {
+		t.Errorf("the principal was dropped: %s", put)
+	}
+	if !strings.Contains(put, `"role":"developer"`) {
+		t.Errorf("the role was not changed: %s", put)
+	}
+	if !strings.Contains(put, `"resourceVersion":"7"`) {
+		t.Errorf("no resourceVersion: the write would be refused as stale: %s", put)
+	}
+}
+
+func TestCreateRepositoryOmitsAnEmptyURL(t *testing.T) {
+	rec := &recorder{status: map[string]int{}, reply: map[string]string{}}
+	c := newAdminClient(t, rec)
+	if err := c.CreateRepository(context.Background(), core.Session{AccessToken: "u"}, "billing",
+		core.Repository{Name: "api", Mode: "work"}); err != nil {
+		t.Fatalf("CreateRepository: %v", err)
+	}
+	body := rec.calls[len(rec.calls)-1].Body
+	if strings.Contains(body, `"url"`) {
+		t.Errorf("an empty url was written as a field: %s", body)
+	}
+	if !strings.Contains(body, `"mode":"work"`) {
+		t.Errorf("body = %s", body)
+	}
+}
+
+func TestCreateAgentWritesItsCapabilities(t *testing.T) {
+	rec := &recorder{status: map[string]int{}, reply: map[string]string{}}
+	c := newAdminClient(t, rec)
+	err := c.CreateAgent(context.Background(), core.Session{AccessToken: "u"}, "billing",
+		core.Agent{Name: "lead", Template: "code-worker", Harness: "standard", Capabilities: []string{"read-namespace"}})
+	if err != nil {
+		t.Fatalf("CreateAgent: %v", err)
+	}
+	body := rec.calls[len(rec.calls)-1].Body
+	for _, want := range []string{`"template":"code-worker"`, `"harness":"standard"`, `"capabilities":["read-namespace"]`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body lacks %s: %s", want, body)
+		}
+	}
+}
+
+func TestCreateBudgetOmitsAnUnlimitedAmount(t *testing.T) {
+	rec := &recorder{status: map[string]int{}, reply: map[string]string{}}
+	c := newAdminClient(t, rec)
+	if err := c.CreateBudget(context.Background(), core.Session{AccessToken: "u"}, "billing",
+		core.Budget{Name: "weekly", Policy: "alert"}); err != nil {
+		t.Fatalf("CreateBudget: %v", err)
+	}
+	body := rec.calls[len(rec.calls)-1].Body
+	if strings.Contains(body, `"amount"`) {
+		t.Errorf("unlimited was written as a number, which would be a limit: %s", body)
+	}
+}
+
+func TestCreateBudgetKeepsAZero(t *testing.T) {
+	rec := &recorder{status: map[string]int{}, reply: map[string]string{}}
+	c := newAdminClient(t, rec)
+	zero := int64(0)
+	if err := c.CreateBudget(context.Background(), core.Session{AccessToken: "u"}, "billing",
+		core.Budget{Name: "weekly", Amount: &zero, Policy: "block"}); err != nil {
+		t.Fatalf("CreateBudget: %v", err)
+	}
+	if body := rec.calls[len(rec.calls)-1].Body; !strings.Contains(body, `"amount":0`) {
+		t.Errorf("zero was dropped, which reads as unlimited: %s", body)
+	}
+}
+
+func TestDeleteObjectNamesTheKindAndTheName(t *testing.T) {
+	rec := &recorder{status: map[string]int{}, reply: map[string]string{}}
+	c := newAdminClient(t, rec)
+	if err := c.DeleteObject(context.Background(), core.Session{AccessToken: "u"}, "billing", "agents", "lead"); err != nil {
+		t.Fatalf("DeleteObject: %v", err)
+	}
+	call := rec.calls[len(rec.calls)-1]
+	if call.Method != "DELETE" || call.Path != "/apis/factory.chainee.org/v1/namespaces/billing/agents/lead" {
+		t.Errorf("call = %s %s", call.Method, call.Path)
+	}
+}
+
+func TestGetKeepsAnAbsentAmountAbsent(t *testing.T) {
+	ns := "/apis/factory.chainee.org/v1/namespaces/billing/"
+	rec := &recorder{status: map[string]int{}, reply: map[string]string{
+		"GET " + ns + "projects/billing": `{"metadata":{"name":"billing"},"spec":{"team":"t","owner":{"handle":"a@b.co"}},"status":{"phase":"Ready"}}`,
+		"GET " + ns + "budgets": `{"items":[
+			{"metadata":{"name":"unlimited"},"spec":{"policy":"alert"},"status":{"phase":"Ready","consumption":0}},
+			{"metadata":{"name":"stopped"},"spec":{"amount":0,"policy":"block"},"status":{"phase":"Ready","consumption":0}}]}`,
+	}}
+	srv := httptest.NewServer(rec.handler(t))
+	defer srv.Close()
+
+	detail, err := New(srv.URL, "server", srv.Client()).Get(context.Background(), core.Session{AccessToken: "u"}, "billing")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if len(detail.Budgets) != 2 {
+		t.Fatalf("budgets = %+v", detail.Budgets)
+	}
+	if detail.Budgets[0].Amount != nil {
+		t.Error("unlimited became a number, which is a limit")
+	}
+	if detail.Budgets[1].Amount == nil || *detail.Budgets[1].Amount != 0 {
+		t.Error("zero was lost, which would unblock a project somebody meant to stop")
+	}
+}
+
+// A Member's principal needs its type, and the console only ever adds people. Sending
+// a principal without one is refused by the cluster with a 422 that says "type:
+// Required value" — a message about a field the console never meant to leave out.
+func TestCreateMemberSaysThePrincipalIsHuman(t *testing.T) {
+	rec := &recorder{status: map[string]int{}, reply: map[string]string{}}
+	c := newAdminClient(t, rec)
+	if _, err := c.CreateMember(context.Background(), core.Session{AccessToken: "u"}, "billing",
+		core.Member{Name: "sam", Handle: "sam@example.org", Role: "developer"}); err != nil {
+		t.Fatalf("CreateMember: %v", err)
+	}
+	if body := rec.calls[len(rec.calls)-1].Body; !strings.Contains(body, `"type":"human"`) {
+		t.Errorf("the principal has no type: %s", body)
+	}
+}

@@ -15,3 +15,20 @@
 .card .table th {
   overflow-wrap: anywhere;
 }
+
+/* A header that wraps reads as a typo. */
+.card .table th {
+  white-space: nowrap;
+}
+
+/* A select that fills its column squeezes the column beside it. */
+.card .table .form-select,
+.card .table .form-control {
+  width: auto;
+  min-width: 6rem;
+}
+
+/* The delete control is a word in a table that must not get wider because of it. */
+.row-action {
+  white-space: nowrap;
+}

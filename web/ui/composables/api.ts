@@ -19,6 +19,13 @@ export type AgentRow = {
 export type RoomRow = { name: string; alias?: string; phase: string; invited: number }
 export type CapabilityRow = { name: string; phase: string; hash?: string }
 
+export type BudgetRow = {
+  name: string; amount: number | null; policy: string
+  phase: string; consumption: number; message?: string
+}
+export type CatalogEntry = { name: string; detail?: string }
+export type Catalog = { templates: CatalogEntry[] | null; harnesses: CatalogEntry[] | null }
+
 export type ProjectDetail = {
   project: Project
   members: MemberRow[] | null
@@ -26,6 +33,7 @@ export type ProjectDetail = {
   agents: AgentRow[] | null
   rooms: RoomRow[] | null
   capabilities: CapabilityRow[] | null
+  budgets: BudgetRow[] | null
 }
 
 export type Me = {
@@ -35,6 +43,8 @@ export type Me = {
   projects: string[]
 }
 
+const p = (s: string) => encodeURIComponent(s)
+
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -43,12 +53,26 @@ export class ApiError extends Error {
   }
 }
 
+// The session is held by the server and can end while a tab sits open. When it does,
+// every call answers 401 and the right move is not an error banner over stale data:
+// it is to go back to the front door, which will ask for a sign-in again.
+let leaving = false
+function sessionEnded() {
+  if (leaving) return
+  leaving = true
+  window.location.assign('/?ended=1')
+}
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     ...init,
   })
+  if (res.status === 401) {
+    sessionEnded()
+    throw new ApiError(401, 'your session ended')
+  }
   if (res.status === 204) return undefined as T
   const text = await res.text()
   const body = text ? JSON.parse(text) : {}
@@ -63,6 +87,28 @@ export const useApi = () => ({
   projects: () => call<{ projects: Project[] }>('/api/projects').then((r) => r.projects ?? []),
   project: (name: string) =>
     call<ProjectDetail>(`/api/projects/${encodeURIComponent(name)}`),
+  catalog: () => call<Catalog>('/api/catalog'),
+
+  addMember: (project: string, handle: string, role: string) =>
+    call(`/api/projects/${p(project)}/members`, { method: 'POST', body: JSON.stringify({ handle, role }) }),
+  setMemberRole: (project: string, name: string, role: string) =>
+    call(`/api/projects/${p(project)}/members/${p(name)}`, { method: 'PATCH', body: JSON.stringify({ role }) }),
+
+  addRepository: (project: string, body: { name: string; mode: string; url?: string }) =>
+    call(`/api/projects/${p(project)}/repositories`, { method: 'POST', body: JSON.stringify(body) }),
+
+  addAgent: (project: string, body: { name: string; template: string; harness: string; capabilities: string[] }) =>
+    call(`/api/projects/${p(project)}/agents`, { method: 'POST', body: JSON.stringify(body) }),
+
+  addBudget: (project: string, body: { name: string; amount?: number | null; policy: string }) =>
+    call(`/api/projects/${p(project)}/budgets`, { method: 'POST', body: JSON.stringify(body) }),
+  setBudget: (project: string, name: string, body: { amount: number | null; policy: string }) =>
+    call(`/api/projects/${p(project)}/budgets/${p(name)}`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+  // one call for the four kinds: the path says which, and the core decides what may
+  // be deleted at all
+  remove: (project: string, kind: string, name: string) =>
+    call(`/api/projects/${p(project)}/${kind}/${p(name)}`, { method: 'DELETE' }),
   addProject: (p: { name: string; team: string; owner: string }) =>
     call<Project>('/api/projects', { method: 'POST', body: JSON.stringify(p) }),
   removeProject: (name: string) =>

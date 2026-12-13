@@ -53,6 +53,39 @@ type ProjectStatus struct {
 	Message string `json:"message,omitempty"`
 }
 
+// BudgetSpec is what a project may spend.
+//
+// Tokens, per week. There is no currency: the only thing the platform can count is
+// what passes through the gateway, and money is a price list that changes without
+// the platform noticing.
+type BudgetSpec struct {
+	// Amount is tokens per week. Omitted means unlimited, which is not the same as
+	// zero: zero is a project that may do nothing.
+	// +optional
+	Amount *int64 `json:"amount,omitempty"`
+	// Policy is what happens when the amount is spent. `alert` (the default) only
+	// reports; `block` stops the gateway from serving the project's model traffic.
+	// +kubebuilder:validation:Enum=alert;block
+	// +kubebuilder:default=alert
+	// +optional
+	Policy string `json:"policy,omitempty"`
+	// Owner is the project whose spending this bounds. Derived by the operator from
+	// the namespace, never set by hand: two places to say who owns a budget is one
+	// place too many.
+	// +optional
+	Owner string `json:"owner,omitempty"`
+}
+
+type BudgetStatus struct {
+	Phase Phase `json:"phase,omitempty"`
+	// Consumption is the tokens spent in the current period. Zero until something
+	// measures it: no gateway, nothing counted.
+	Consumption int64 `json:"consumption,omitempty"`
+	// PeriodStart is the first instant of the current week, RFC 3339.
+	PeriodStart string `json:"periodStart,omitempty"`
+	Message     string `json:"message,omitempty"`
+}
+
 // MemberSpec binds a principal to a project with a role.
 type MemberSpec struct {
 	Principal Principal `json:"principal"`
