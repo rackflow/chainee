@@ -204,6 +204,9 @@ func (c *Client) Get(ctx context.Context, s core.Session, name string) (core.Pro
 					Handle: str(i, "spec", "principal", "handle"),
 					Role:   str(i, "spec", "role"),
 					Phase:  str(i, "status", "phase"),
+					// without it, a member waiting for a first sign-in is a Pending row
+					// with no reason beside it
+					Message: str(i, "status", "message"),
 				})
 			}
 		}},

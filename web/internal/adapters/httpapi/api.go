@@ -40,6 +40,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("/api/projects", a.projects)
 	mux.HandleFunc("/api/projects/", a.projectPath)
 	mux.HandleFunc("/api/catalog", a.catalog)
+	mux.HandleFunc("/api/overview", a.overview)
 	return mux
 }
 
@@ -69,6 +70,33 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, meResponse{
 		Username: s.Username, Email: s.Email, Groups: s.Groups, Projects: d.Projects,
 	})
+}
+
+// overview is the landing page's data: the person's projects, and what among them is
+// not working. One call, because a dashboard that needs one request per project is a
+// dashboard that is slow exactly when something is broken.
+func (a *API) overview(w http.ResponseWriter, r *http.Request) {
+	s, ok := a.Sessions.Current(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "not signed in")
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeError(w, http.StatusMethodNotAllowed, "use GET")
+		return
+	}
+	d, err := a.Discover(r.Context(), s)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	o, err := core.ReadOverview(r.Context(), s, a.Detail, d.Projects)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, o)
 }
 
 // projects lists what the person is in, and creates a new one.

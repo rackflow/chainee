@@ -237,7 +237,7 @@ func TestGetReadsTheProjectAndEveryKindInIt(t *testing.T) {
 		status: map[string]int{},
 		reply: map[string]string{
 			"GET " + ns + "projects/billing":  `{"metadata":{"name":"billing"},"spec":{"team":"payments","owner":{"handle":"m@e.org"}},"status":{"phase":"Ready"}}`,
-			"GET " + ns + "members":           `{"items":[{"metadata":{"name":"mary"},"spec":{"principal":{"handle":"mary@example.org"},"role":"maintainer"},"status":{"phase":"Ready"}}]}`,
+			"GET " + ns + "members":           `{"items":[{"metadata":{"name":"mary"},"spec":{"principal":{"handle":"mary@example.org"},"role":"maintainer"},"status":{"phase":"Pending","message":"awaiting first single-sign-on login by mary"}}]}`,
 			"GET " + ns + "repositories":      `{"items":[{"metadata":{"name":"api"},"spec":{"mode":"work"},"status":{"fullName":"billing/api","upstream":"https://forge/x.git","phase":"Ready"}}]}`,
 			"GET " + ns + "agents":            `{"items":[{"metadata":{"name":"billing-lead"},"spec":{"template":"code-worker","harness":"standard"},"status":{"phase":"Ready","revision":"abc123","sshPort":31111}}]}`,
 			"GET " + ns + "rooms":             `{"items":[{"metadata":{"name":"billing-general"},"status":{"alias":"#billing:example.org","phase":"Ready","invited":["@a","@b"]}}]}`,
@@ -257,6 +257,11 @@ func TestGetReadsTheProjectAndEveryKindInIt(t *testing.T) {
 	}
 	if len(got.Members) != 1 || got.Members[0].Handle != "mary@example.org" {
 		t.Errorf("members = %+v", got.Members)
+	}
+	// a member who is not ready is a person who has not signed in yet, and the reason
+	// is the only useful thing on that row
+	if !strings.Contains(got.Members[0].Message, "awaiting first single-sign-on") {
+		t.Errorf("member message = %q", got.Members[0].Message)
 	}
 	if len(got.Repositories) != 1 || got.Repositories[0].Upstream != "https://forge/x.git" {
 		t.Errorf("repositories = %+v", got.Repositories)

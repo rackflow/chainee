@@ -97,11 +97,13 @@ async function remove(name: string) {
       <div v-if="error" class="notice error m-3">{{ error }}</div>
       <p v-if="!members || members.length === 0" class="p-3 mb-0 text-muted">Nobody yet.</p>
       <table v-else class="table table-sm mb-0 align-middle">
-        <thead><tr><th>Name</th><th>Address</th><th>Role</th><th>State</th><th /></tr></thead>
+        <thead><tr><th>Person</th><th>Role</th><th>State</th><th /></tr></thead>
         <tbody>
           <tr v-for="m in members" :key="m.name">
-            <td class="font-monospace">{{ m.name }}</td>
-            <td class="small font-monospace">{{ m.handle }}</td>
+            <td>
+              <div class="mono">{{ m.name }}</div>
+              <div class="small text-muted mono">{{ m.handle }}</div>
+            </td>
             <td>
               <select class="form-select form-select-sm py-0 w-auto" :value="m.role" :disabled="busy"
                       @change="changeRole(m.name, roleOf($event))">

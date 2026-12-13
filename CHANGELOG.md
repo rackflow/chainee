@@ -7,6 +7,10 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Dashboard as the landing page: the person's projects in one table, and above it only
+  what is not working — with the reason, taken from the object that failed. One call,
+  `GET /api/overview`, because a page that needs a request per project is slow exactly
+  when something is broken.
 - `Budget` kind: tokens per week, `alert` or `block`, owner derived from the
   namespace. The controller validates and reports; it does not enforce, and every
   Ready budget says so.
@@ -18,10 +22,16 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The console follows `docs/ui.md`: colour marks an exception rather than normality,
+  no badges for perpetual states, no slogans, no nav item for a screen that does not
+  exist.
 - A session that ends mid-use sends the browser back to the splash, which says the
   session ended. It used to leave an error over stale data.
 - The console's discovery record is now `core.Membership`, so `core.Member` can mean
   what a Member is: a person in a project.
+- A repository that recovers no longer keeps the message from the attempt that failed,
+  and a repository that fails now says Error. It was the one kind that could read
+  `Ready` beside a 404.
 - the console: a browser front door that signs a person in through the directory,
   asks the cluster what they may do, and shows the answer it got back
 - `AgentCapability`: one skill and the RBAC grant it needs, in one object

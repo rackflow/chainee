@@ -1,6 +1,8 @@
 /* Small adjustments on top of AdminLTE, nothing that replaces it. */
 .navbar-brand-custom { font-weight: 600; letter-spacing: -0.01em; }
-.phase-Ready { color: #1a7f37; }
+/* Ready is what working looks like, so it is quiet: it earns no colour and no badge.
+   Only a state that is not Ready is allowed to draw the eye. */
+.phase-Ready { color: #6c757d; }
 .phase-Pending { color: #b35900; }
 .phase-Error { color: #cf222e; }
 .table td, .table th { vertical-align: middle; }

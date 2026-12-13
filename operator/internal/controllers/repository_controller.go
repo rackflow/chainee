@@ -68,6 +68,9 @@ func (r *RepositoryReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	// dead end for whoever works in it
 	repo.Status.Upstream = repo.Spec.URL
 	repo.Status.Phase = factoryv1.PhaseReady
+	// a repository that recovered must not keep the reason it once failed: the two
+	// fields are read together, and Ready beside an error explains nothing
+	repo.Status.Message = ""
 	return ctrl.Result{}, r.Status().Update(ctx, &repo)
 }
 

@@ -121,10 +121,11 @@ type ProjectDetail struct {
 
 // MemberRow is one person in the project.
 type MemberRow struct {
-	Name   string `json:"name"`
-	Handle string `json:"handle"`
-	Role   string `json:"role"`
-	Phase  string `json:"phase"`
+	Name    string `json:"name"`
+	Handle  string `json:"handle"`
+	Role    string `json:"role"`
+	Phase   string `json:"phase"`
+	Message string `json:"message,omitempty"`
 }
 
 // RepositoryRow is one repository bound to the project.

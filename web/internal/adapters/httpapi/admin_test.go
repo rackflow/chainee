@@ -243,3 +243,28 @@ func TestCatalogOffersTemplatesAndHarnesses(t *testing.T) {
 		}
 	}
 }
+
+func TestOverviewAnswersWithOneCall(t *testing.T) {
+	a := &API{
+		Sessions: stubSessions{s: core.Session{Email: "mary@example.org"}, ok: true},
+		Projects: &stubStore{},
+		Detail: stubReader{detail: core.ProjectDetail{
+			Project: core.Project{Name: "billing", Team: "payments", Phase: "Ready"},
+			Agents:  []core.AgentRow{{Name: "lead", Phase: "Error", Message: "pod will not start"}},
+		}},
+		Discover: func(context.Context, core.Session) (core.Discovery, error) {
+			return core.Discovery{Projects: []string{"billing"}}, nil
+		},
+	}
+	w := httptest.NewRecorder()
+	a.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/overview", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+	body := w.Body.String()
+	for _, want := range []string{`"billing"`, `"pod will not start"`, `"attention"`, `"projects"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body lacks %s: %s", want, body)
+		}
+	}
+}

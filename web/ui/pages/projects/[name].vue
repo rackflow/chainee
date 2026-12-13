@@ -45,7 +45,7 @@ const empty = (rows: unknown[] | null | undefined) => !rows || rows.length === 0
         </div>
         <div class="col-sm-6">
           <ol class="breadcrumb float-sm-end mb-0">
-            <li class="breadcrumb-item"><NuxtLink to="/">Projects</NuxtLink></li>
+            <li class="breadcrumb-item"><NuxtLink to="/">Overview</NuxtLink></li>
             <li class="breadcrumb-item active">{{ name }}</li>
           </ol>
         </div>
@@ -61,11 +61,11 @@ const empty = (rows: unknown[] | null | undefined) => !rows || rows.length === 0
       <p v-else-if="loading" class="text-muted">Reading the namespace…</p>
 
       <template v-else-if="detail">
-        <div class="card card-outline" :class="detail.project.phase === 'Ready' ? 'card-success' : 'card-warning'">
+        <div class="card card-outline" :class="detail.project.phase === 'Ready' ? '' : 'card-warning'">
           <div class="card-header">
             <h3 class="card-title mb-0">
               <span class="font-monospace">{{ detail.project.name }}</span>
-              <span class="ml-2 badge" :class="detail.project.phase === 'Ready' ? 'text-bg-success' : 'text-bg-warning'">
+              <span v-if="detail.project.phase !== 'Ready'" class="ms-2" :class="`phase-${detail.project.phase}`">
                 {{ detail.project.phase }}
               </span>
             </h3>

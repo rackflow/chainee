@@ -22,7 +22,6 @@ onMounted(async () => {
 const initials = computed(() => (identity.value?.username ?? '').slice(0, 2).toUpperCase() || '··')
 
 // Asked of the directory claim the server put in the session, not decided here.
-const isAdmin = computed(() => (identity.value?.groups ?? []).includes('chainee-platform'))
 </script>
 
 <template>
@@ -59,15 +58,8 @@ const isAdmin = computed(() => (identity.value?.groups ?? []).includes('chainee-
           <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" role="menu">
             <li class="nav-item">
               <NuxtLink to="/" class="nav-link" :class="{ active: route.path === '/' }">
-                <i class="nav-icon">▤</i>
-                <p>Projects</p>
+                <p>Overview</p>
               </NuxtLink>
-            </li>
-            <li v-if="isAdmin" class="nav-item">
-              <span class="nav-link" title="Not built yet">
-                <i class="nav-icon">⚙</i>
-                <p>Administration <span class="nav-badge badge text-bg-secondary">soon</span></p>
-              </span>
             </li>
           </ul>
         </nav>
@@ -83,7 +75,6 @@ const isAdmin = computed(() => (identity.value?.groups ?? []).includes('chainee-
     </main>
 
     <footer class="app-footer">
-      <div class="float-end d-none d-sm-inline">identity from the directory, permissions from the cluster</div>
       <strong>chainee</strong>
     </footer>
   </div>

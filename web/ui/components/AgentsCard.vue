@@ -61,7 +61,11 @@ async function remove(agent: string) {
   }
 }
 
-const sessionOf = (h: string) => props.catalog?.harnesses?.find((x) => x.name === h)?.detail ?? ''
+// the session says something only when it is not already in the harness's name
+const sessionOf = (h: string) => {
+  const session = props.catalog?.harnesses?.find((x) => x.name === h)?.detail ?? ''
+  return session === h ? '' : session
+}
 </script>
 
 <template>
@@ -115,11 +119,13 @@ const sessionOf = (h: string) => props.catalog?.harnesses?.find((x) => x.name ==
       <div v-if="error" class="notice error m-3">{{ error }}</div>
       <p v-if="!agents || agents.length === 0" class="p-3 mb-0 text-muted">No agent yet.</p>
       <table v-else class="table table-sm mb-0 align-middle">
-        <thead><tr><th>Name</th><th>Behaviour</th><th>State</th><th /></tr></thead>
+        <thead><tr><th>Agent</th><th>State</th><th /></tr></thead>
         <tbody>
           <tr v-for="a in agents" :key="a.name">
-            <td class="font-monospace">{{ a.name }}</td>
-            <td class="small">{{ a.template }} · {{ a.harness }}<template v-if="sessionOf(a.harness)"> ({{ sessionOf(a.harness) }})</template></td>
+            <td>
+              <div class="mono">{{ a.name }}</div>
+              <div class="small text-muted">{{ a.template }} · {{ a.harness }}<template v-if="sessionOf(a.harness)"> · {{ sessionOf(a.harness) }}</template></div>
+            </td>
             <td class="text-nowrap">
               <span :class="`phase-${a.phase}`">{{ a.phase }}</span>
               <div class="small text-muted font-monospace">{{ a.revision }}</div>

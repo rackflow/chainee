@@ -23,6 +23,15 @@ export type BudgetRow = {
   name: string; amount: number | null; policy: string
   phase: string; consumption: number; message?: string
 }
+export type ProjectSummary = {
+  name: string; team: string; phase: string
+  members: number; repositories: number; agents: number
+}
+export type Attention = {
+  project: string; kind: string; name: string; phase: string; message?: string
+}
+export type Overview = { projects: ProjectSummary[] | null; attention: Attention[] | null }
+
 export type CatalogEntry = { name: string; detail?: string }
 export type Catalog = { templates: CatalogEntry[] | null; harnesses: CatalogEntry[] | null }
 
@@ -85,6 +94,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const useApi = () => ({
   me: () => call<Me>('/api/me'),
   projects: () => call<{ projects: Project[] }>('/api/projects').then((r) => r.projects ?? []),
+  overview: () => call<Overview>('/api/overview'),
   project: (name: string) =>
     call<ProjectDetail>(`/api/projects/${encodeURIComponent(name)}`),
   catalog: () => call<Catalog>('/api/catalog'),

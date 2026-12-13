@@ -1,16 +1,17 @@
 <script setup lang="ts">
-// Projects: the list, the form that adds one, and the delete that removes it.
+// The landing page: the person's projects, and what among them is not working.
 //
-// Everything here is the server's answer. The page decides what to show from that
-// answer and never from a client-side guess about who the person is.
-import type { Project } from '~/composables/api'
+// One request, from the server, which reads each project as this person. The page
+// decides nothing about who may see what.
+import type { Overview } from '~/composables/api'
 
 const api = useApi()
 
-const projects = ref<Project[]>([])
+const data = ref<Overview | null>(null)
 const loading = ref(true)
 const loadError = ref('')
 
+const adding = ref(false)
 const form = reactive({ name: '', team: '', owner: '' })
 const formError = ref('')
 const formBusy = ref(false)
@@ -18,17 +19,12 @@ const formBusy = ref(false)
 const confirming = ref<string | null>(null)
 const deleteBusy = ref(false)
 
-const me = ref<{ email: string } | null>(null)
-
 async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    // the owner defaults to the signed-in person: it is almost always them, and it
-    // removes a field nobody should have to retype
-    me.value = await api.me()
-    form.owner ||= me.value.email
-    projects.value = await api.projects()
+    data.value = await api.overview()
+    if (!form.owner) form.owner = (await api.me()).email
   } catch (e) {
     loadError.value = (e as Error).message
   } finally {
@@ -40,9 +36,9 @@ async function submit() {
   formError.value = ''
   formBusy.value = true
   try {
-    await api.addProject({ name: form.name.trim(), team: form.team.trim(), owner: form.owner.trim() })
-    form.name = ''
-    form.team = ''
+    await api.addProject({ ...form })
+    Object.assign(form, { name: '', team: '' })
+    adding.value = false
     await load()
   } catch (e) {
     formError.value = (e as Error).message
@@ -51,7 +47,12 @@ async function submit() {
   }
 }
 
+// two steps, because removing a project is not undoable from here
 async function remove(name: string) {
+  if (confirming.value !== name) {
+    confirming.value = name
+    return
+  }
   deleteBusy.value = true
   try {
     await api.removeProject(name)
@@ -65,100 +66,109 @@ async function remove(name: string) {
 }
 
 onMounted(load)
+
+const attention = computed(() => data.value?.attention ?? [])
+const projects = computed(() => data.value?.projects ?? [])
 </script>
 
 <template>
   <div class="app-content-header">
     <div class="container-fluid">
-      <div class="row">
-        <div class="col-sm-6"><h3 class="mb-0">Projects</h3></div>
-        <div class="col-sm-6">
-          <ol class="breadcrumb float-sm-end mb-0">
-            <li class="breadcrumb-item active">what you are a member of</li>
-          </ol>
+      <div class="row align-items-center">
+        <div class="col-sm-6"><h3 class="mb-0">Overview</h3></div>
+        <div class="col-sm-6 text-end">
+          <button class="btn btn-sm btn-outline-secondary me-2" :disabled="loading" @click="load">Refresh</button>
+          <button class="btn btn-sm btn-primary" @click="adding = !adding">
+            {{ adding ? 'Cancel' : 'New project' }}
+          </button>
         </div>
       </div>
     </div>
   </div>
+
   <div class="app-content">
     <div class="container-fluid">
-  <div class="row">
-    <div class="col-lg-8">
-      <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-          <h3 class="card-title mb-0">Your projects</h3>
-          <button class="btn btn-sm btn-outline-secondary" :disabled="loading" @click="load">Refresh</button>
+      <div v-if="loadError" class="notice error mb-3">{{ loadError }}</div>
+
+      <form v-if="adding" class="row g-2 align-items-end mb-4" @submit.prevent="submit">
+        <div class="col-sm-4">
+          <label class="form-label small mb-1" for="name">Name</label>
+          <input id="name" v-model="form.name" class="form-control" placeholder="billing" required>
+          <div class="form-text">Lowercase, and it becomes the namespace.</div>
         </div>
-        <div class="card-body p-0">
-          <div v-if="loadError" class="p-3"><div class="notice error">{{ loadError }}</div></div>
-          <p v-else-if="loading" class="p-3 text-muted mb-0">Reading the cluster…</p>
-          <p v-else-if="!projects.length" class="p-3 mb-0">
+        <div class="col-sm-3">
+          <label class="form-label small mb-1" for="team">Team</label>
+          <input id="team" v-model="form.team" class="form-control" placeholder="payments" required>
+        </div>
+        <div class="col-sm-3">
+          <label class="form-label small mb-1" for="owner">Owner</label>
+          <input id="owner" v-model="form.owner" class="form-control" type="email" required>
+        </div>
+        <div class="col-sm-2">
+          <button class="btn btn-primary w-100" :disabled="formBusy">Create</button>
+        </div>
+        <div v-if="formError" class="col-12"><div class="notice error">{{ formError }}</div></div>
+      </form>
+
+      <p v-if="loading" class="text-muted">Reading…</p>
+
+      <template v-else-if="data">
+        <!-- only what is not working: a project that works says nothing here -->
+        <section v-if="attention.length" class="mb-4">
+          <h5 class="mb-2">Needs attention</h5>
+          <table class="table table-sm align-middle">
+            <thead>
+              <tr><th>Project</th><th>What</th><th>State</th><th>Message</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="a in attention" :key="a.project + a.kind + a.name">
+                <td><NuxtLink :to="`/projects/${a.project}`">{{ a.project }}</NuxtLink></td>
+                <td><span class="text-muted small">{{ a.kind }}</span> <span class="mono">{{ a.name }}</span></td>
+                <td class="text-nowrap" :class="`phase-${a.phase}`">{{ a.phase }}</td>
+                <td class="small text-muted">{{ a.message }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section>
+          <h5 class="mb-2">
+            Projects
+            <span v-if="projects.length" class="text-muted fw-normal">({{ projects.length }})</span>
+          </h5>
+
+          <p v-if="!projects.length" class="text-muted mb-0">
             You are not a member of any project yet.
           </p>
-          <table v-else class="table table-hover mb-0">
+
+          <table v-else class="table table-sm align-middle">
             <thead>
-              <tr><th>Name</th><th>Team</th><th>Owner</th><th>State</th><th></th></tr>
+              <tr><th>Name</th><th>Team</th><th class="text-end">People</th><th class="text-end">Agents</th><th class="text-end">Repositories</th><th /></tr>
             </thead>
             <tbody>
               <tr v-for="p in projects" :key="p.name">
-                <td class="mono">
-                  <NuxtLink :to="`/projects/${p.name}`">{{ p.name }}</NuxtLink>
-                </td>
-                <td>{{ p.team }}</td>
-                <td class="mono">{{ p.owner }}</td>
-                <td>
-                  <span :class="`phase-${p.phase}`">{{ p.phase }}</span>
-                  <div v-if="p.message" class="small text-muted">{{ p.message }}</div>
-                </td>
-                <td class="text-right">
-                  <template v-if="confirming === p.name">
-                    <span class="small mr-2">Remove the project object?</span>
-                    <button class="btn btn-sm btn-danger" :disabled="deleteBusy" @click="remove(p.name)">Remove</button>
-                    <button class="btn btn-sm btn-link" @click="confirming = null">Cancel</button>
-                  </template>
-                  <button v-else class="btn btn-sm btn-outline-danger" @click="confirming = p.name">Remove</button>
+                <td><NuxtLink :to="`/projects/${p.name}`" class="mono">{{ p.name }}</NuxtLink></td>
+                <td class="small text-muted">{{ p.team }}</td>
+                <td class="text-end">{{ p.members }}</td>
+                <td class="text-end">{{ p.agents }}</td>
+                <td class="text-end">{{ p.repositories }}</td>
+                <td class="text-end row-action">
+                  <button class="btn btn-sm btn-outline-danger py-0" :disabled="deleteBusy"
+                          :aria-label="confirming === p.name ? `Confirm removing ${p.name}` : `Remove ${p.name}`"
+                          @click="remove(p.name)">
+                    {{ confirming === p.name ? 'Sure?' : 'Remove' }}
+                  </button>
                 </td>
               </tr>
             </tbody>
           </table>
-        </div>
-        <div class="card-footer small text-muted">
-          Removing a project deletes the object, not the namespace: everything running in it stays.
-        </div>
-      </div>
-    </div>
 
-    <div class="col-lg-4">
-      <div class="card card-primary card-outline">
-        <div class="card-header"><h3 class="card-title">New project</h3></div>
-        <form @submit.prevent="submit">
-          <div class="card-body">
-            <div class="form-group">
-              <label for="name">Name</label>
-              <input id="name" v-model="form.name" class="form-control mono" placeholder="billing"
-                     pattern="[a-z0-9]([-a-z0-9]*[a-z0-9])?" maxlength="63" required>
-              <small class="form-text text-muted">Lowercase, and it becomes the namespace.</small>
-            </div>
-            <div class="form-group">
-              <label for="team">Team</label>
-              <input id="team" v-model="form.team" class="form-control" placeholder="payments" required>
-            </div>
-            <div class="form-group">
-              <label for="owner">Owner</label>
-              <input id="owner" v-model="form.owner" type="email" class="form-control mono" required>
-              <small class="form-text text-muted">Identifies a person: their directory address.</small>
-            </div>
-            <div v-if="formError" class="notice error small">{{ formError }}</div>
-          </div>
-          <div class="card-footer">
-            <button class="btn btn-primary" :disabled="formBusy">
-              {{ formBusy ? 'Creating…' : 'Create project' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
+          <p v-if="projects.length" class="small text-muted">
+            Removing a project deletes the object, not the namespace: everything running in it stays.
+          </p>
+          <p v-if="projects.length && !attention.length" class="small text-muted">Nothing needs attention.</p>
+        </section>
+      </template>
     </div>
   </div>
 </template>
