@@ -227,10 +227,6 @@ watch(selected, (t) => { if (t) open(t) })
           </tbody>
         </table>
 
-        <p v-if="!selected" class="small text-muted">
-          A team groups projects under one name. Click a team to see its users.
-          Nothing runs under a team yet: budgets, templates and members are per project.
-        </p>
 
         <!-- the full users list, on the main page: every person in every project
              this person can see. The handle is the directory's, the role the

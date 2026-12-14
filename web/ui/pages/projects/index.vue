@@ -118,9 +118,6 @@ onMounted(load)
           </tbody>
         </table>
 
-        <p v-if="projects.length" class="small text-muted">
-          Removing a project deletes the object, not the namespace: everything running in it stays.
-        </p>
       </template>
 
       <AppModal :open="adding" title="New project" submit="Create" :busy="formBusy"

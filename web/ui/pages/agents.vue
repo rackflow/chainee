@@ -105,10 +105,6 @@ const harnessLabel = (h: string) => (h === 'chat' ? 'chat' : h === 'standard' ? 
           </tbody>
         </table>
 
-        <p v-if="projects.length" class="small text-muted">
-          Every agent this person can see, across every project. The phase is the
-          cluster's own: a working agent is Ready and earns no colour.
-        </p>
       </template>
     </div>
   </div>

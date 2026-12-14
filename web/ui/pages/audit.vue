@@ -90,9 +90,6 @@ const when = (at: string) => {
         </div>
         <!-- end::Card -->
 
-        <p v-if="entries.length" class="small text-muted">
-          Recorded as it happens. An event without a name is not recorded.
-        </p>
       </template>
     </div>
   </div>

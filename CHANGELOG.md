@@ -5,6 +5,15 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Removed
+
+- No footer anywhere. The app shell's footer ("chainee"), the audit page's
+  "Recorded as it happens…", the agents page's "Every agent this person can see…",
+  the teams page's "A team groups projects…" and the projects page's "Removing a
+  project deletes the object…" are all gone: the pages speak through their tables,
+  and a page does not explain what it is. Empty states ("No user yet.") and the
+  exception list stay — those are states, not context.
+
 ### Added
 
 - Dashboard chat: the attention table is gone; the agent selector in the chat card
@@ -17,9 +26,7 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
   every project the person can read, newest first — one row per recorded event
   (when, who, action, object, project, details). `/api/audit` gathers the
   per-project trails through one read per namespace; a project that cannot be
-  read is marked, not dropped. Its footer says what the trail is for the person:
-  "Recorded as it happens. An event without a name is not recorded." — not the
-  roadmap.
+  read is marked, not dropped.
 - Teams page (`/teams`): the platform's own tenant list (`/api/teams`, backed by
   the Team CRD) plus a **Create team** button, a full **Users** list on the main
   page (every person in every project this person can see), and per-team users:

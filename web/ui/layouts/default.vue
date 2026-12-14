@@ -103,8 +103,5 @@ const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.s
       <slot />
     </main>
 
-    <footer class="app-footer">
-      <strong>chainee</strong>
-    </footer>
   </div>
 </template>
