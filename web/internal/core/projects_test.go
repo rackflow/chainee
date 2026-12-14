@@ -147,3 +147,47 @@ func TestListProjectsWithNoMembershipAsksForNothing(t *testing.T) {
 		t.Errorf("got %v, want nothing: no membership means no projects", got)
 	}
 }
+
+func TestReadAllBudgetsGathersEveryProjectsBudget(t *testing.T) {
+	store := &fakeOverviewReader{
+		details: map[string]ProjectDetail{
+			"billing": {
+				Project: Project{Name: "billing"},
+				Budgets: []BudgetRow{
+					{Name: "billing-monthly", Amount: ptr(1000), Policy: "alert", Phase: "Ready"},
+				},
+			},
+			"gamma": {
+				Project: Project{Name: "gamma"},
+				Budgets: []BudgetRow{
+					{Name: "gamma-monthly", Policy: "alert", Phase: "Ready"},
+				},
+			},
+		},
+	}
+	all, err := ReadAllBudgets(context.Background(), Session{}, store, []string{"billing", "gamma"})
+	if err != nil {
+		t.Fatalf("ReadAllBudgets = %v", err)
+	}
+	if len(all.Budgets) != 2 {
+		t.Fatalf("budgets = %+v", all.Budgets)
+	}
+	if all.Budgets[0].Project != "billing" || all.Budgets[0].Budget.Amount == nil || *all.Budgets[0].Budget.Amount != 1000 {
+		t.Errorf("first = %+v", all.Budgets[0])
+	}
+	// unlimited stays absent, and is not zero
+	if all.Budgets[1].Budget.Amount != nil {
+		t.Errorf("unlimited = %+v, want absent", all.Budgets[1].Budget.Amount)
+	}
+}
+
+func TestReadAllBudgetsMarksWhatItCannotRead(t *testing.T) {
+	store := &fakeOverviewReader{err: errors.New("no access")}
+	all, err := ReadAllBudgets(context.Background(), Session{}, store, []string{"gamma"})
+	if err != nil {
+		t.Fatalf("ReadAllBudgets = %v", err)
+	}
+	if len(all.Budgets) != 1 || all.Budgets[0].Budget.Phase != "Error" {
+		t.Errorf("budgets = %+v, want the unreadable project marked, not dropped", all.Budgets)
+	}
+}

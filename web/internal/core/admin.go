@@ -75,14 +75,25 @@ type Budget struct {
 	Policy  string `json:"policy"`
 	Phase   string `json:"phase"`
 	Message string `json:"message,omitempty"`
+	// Unit is the currency the amount is counted in: "tokens" or "dollars".
+	Unit string `json:"unit,omitempty"`
+	// Weekly, Monthly, Yearly are dollars per period, where a project declared
+	// any. Absent means unlimited in dollars, not zero.
+	Weekly  *float64 `json:"weekly,omitempty"`
+	Monthly *float64 `json:"monthly,omitempty"`
+	Yearly  *float64 `json:"yearly,omitempty"`
 }
 
 // NewBudget is a budget being declared. The pointer keeps "unlimited" and "zero"
 // apart: one is a project with no limit, the other a project that may do nothing.
 type NewBudget struct {
-	Name   string `json:"name"`
-	Amount *int64 `json:"amount,omitempty"`
-	Policy string `json:"policy,omitempty"`
+	Name    string `json:"name"`
+	Amount  *int64 `json:"amount,omitempty"`
+	Policy  string `json:"policy,omitempty"`
+	Unit    string `json:"unit,omitempty"`
+	Weekly  *float64 `json:"weekly,omitempty"`
+	Monthly *float64 `json:"monthly,omitempty"`
+	Yearly  *float64 `json:"yearly,omitempty"`
 }
 
 // Roles are the two the platform understands. A role is a permission: it decides
@@ -324,18 +335,24 @@ func AddBudget(ctx context.Context, s Session, editor ProjectEditor, project str
 	if in.Amount != nil && *in.Amount < 0 {
 		return Budget{}, fmt.Errorf("%w: a budget cannot spend less than nothing", ErrInvalid)
 	}
-	if err := editor.CreateBudget(ctx, s, project, Budget{Name: in.Name, Amount: in.Amount, Policy: in.Policy}); err != nil {
+	b := Budget{Name: in.Name, Amount: in.Amount, Policy: in.Policy,
+		Unit: in.Unit, Weekly: in.Weekly, Monthly: in.Monthly, Yearly: in.Yearly}
+	if err := editor.CreateBudget(ctx, s, project, b); err != nil {
 		return Budget{}, err
 	}
 	amount := "no limit"
 	if in.Amount != nil {
-		amount = strconv.FormatInt(*in.Amount, 10) + " tokens a week"
+		unit := in.Unit
+		if unit == "" {
+			unit = "tokens"
+		}
+		amount = strconv.FormatInt(*in.Amount, 10) + " " + unit + " a week"
 	}
 	if err := Record(ctx, s, editor, project, "create", "budget", in.Name,
 		amount+", "+in.Policy); err != nil {
 		return Budget{}, err
 	}
-	return Budget{Name: in.Name, Amount: in.Amount, Policy: in.Policy, Phase: "Pending"}, nil
+	return b, nil
 }
 
 // SetBudget replaces the amount and the policy of an existing budget.

@@ -34,7 +34,7 @@ type Item = { label: string; to: string; built: boolean; when?: boolean }
 
 const menu = computed<Item[]>(() => [
   { label: 'Dashboard', to: '/', built: true },
-  { label: 'Budget', to: '/budget', built: false },
+  { label: 'Budget', to: '/budget', built: true },
   { label: 'Projects', to: '/projects', built: true, when: hasProjects.value },
   { label: 'Teams', to: '/teams', built: true, when: hasProjects.value },
   { label: 'Agents', to: '/agents', built: true },

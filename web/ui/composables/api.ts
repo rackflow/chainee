@@ -22,7 +22,9 @@ export type CapabilityRow = { name: string; phase: string; hash?: string }
 export type BudgetRow = {
   name: string; amount: number | null; policy: string
   phase: string; consumption: number; message?: string
+  unit?: string; weekly?: number | null; monthly?: number | null; yearly?: number | null
 }
+export type BudgetLine = { project: string; budget: BudgetRow }
 export type Team = { name: string; owner: string }
 export type AdminProject = { name: string; team: string; phase: string }
 export type AdminMember = {
@@ -128,6 +130,7 @@ export const useApi = () => ({
   catalog: () => call<Catalog>('/api/catalog'),
   teams: () => call<{ teams: Team[] }>('/api/teams').then((r) => r.teams ?? []),
   administration: () => call<Administration>('/api/administration'),
+  allBudgets: () => call<{ budgets: BudgetLine[] }>('/api/budgets').then((r) => r.budgets ?? []),
   addTeam: (t: { name: string; owner: string }) =>
     call<Team>('/api/teams', { method: 'POST', body: JSON.stringify(t) }),
 

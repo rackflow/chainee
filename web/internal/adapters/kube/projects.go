@@ -255,12 +255,22 @@ func (c *Client) Get(ctx context.Context, s core.Session, name string) (core.Pro
 					Phase:       str(i, "status", "phase"),
 					Consumption: int64(num(i, "status", "consumption")),
 					Message:     str(i, "status", "message"),
+					Unit:        str(i, "spec", "unit"),
 				}
 				// absent amount means unlimited, and it must stay absent: a zero here
 				// would read as a project that may do nothing
 				if v, ok := walk(i, "spec", "amount").(float64); ok {
 					amount := int64(v)
 					row.Amount = &amount
+				}
+				// the money fields are dollars per period; absent means the project
+				// declared no money limit
+				for field, dest := range map[string]**float64{
+					"weekly": &row.Weekly, "monthly": &row.Monthly, "yearly": &row.Yearly,
+				} {
+					if v, ok := walk(i, "spec", field).(float64); ok {
+						*dest = &v
+					}
 				}
 				detail.Budgets = append(detail.Budgets, row)
 			}

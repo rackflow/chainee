@@ -49,6 +49,12 @@ spec:
                   zero: zero is a project that may do nothing.
                 format: int64
                 type: integer
+              monthly:
+                description: |-
+                  Monthly is dollars per month, where a project put a price on its own spend.
+                  Omitted means the project declared no money limit.
+                format: double
+                type: number
               owner:
                 description: |-
                   Owner is the project whose spending this bounds. Derived by the operator from
@@ -64,6 +70,23 @@ spec:
                 - alert
                 - block
                 type: string
+              unit:
+                description: |-
+                  Unit is the currency the amount is counted in: "tokens" or "dollars".
+                  Absent means tokens, the platform's own unit — what passes through the
+                  gateway is what the platform can count.
+                type: string
+              weekly:
+                description: |-
+                  Weekly is dollars per week, where a project put a price on its own spend.
+                format: double
+                type: number
+              yearly:
+                description: |-
+                  Yearly is dollars per year, where a project put a price on its own spend.
+                format: double
+                type: number
+
             type: object
           status:
             properties:

@@ -52,6 +52,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("/api/teams", a.teams)
 	mux.HandleFunc("/api/audit", a.allAudit)
 	mux.HandleFunc("/api/administration", a.administration)
+	mux.HandleFunc("/api/budgets", a.allBudgets)
 	return mux
 }
 
@@ -108,6 +109,37 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, o)
+}
+
+// allBudgets is the money picture across every project the person can read: one
+// line per budget, with the project it bounds. The per-project read stays for the
+// project page; this is the platform's own question — what does it cost.
+func (a *API) allBudgets(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.Sessions.Current(r); !ok {
+		writeError(w, http.StatusUnauthorized, "not signed in")
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeError(w, http.StatusMethodNotAllowed, "use GET")
+		return
+	}
+	s, ok := a.Sessions.Current(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "not signed in")
+		return
+	}
+	d, err := a.Discover(r.Context(), s)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	all, err := core.ReadAllBudgets(r.Context(), s, a.Detail, d.Projects)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, all)
 }
 
 // administration is the platform from above: every project that exists and every

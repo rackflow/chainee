@@ -138,6 +138,14 @@ func (c *Client) CreateBudget(ctx context.Context, s core.Session, project strin
 	if b.Amount != nil {
 		spec["amount"] = *b.Amount
 	}
+	if b.Unit != "" {
+		spec["unit"] = b.Unit
+	}
+	for field, v := range map[string]*float64{"weekly": b.Weekly, "monthly": b.Monthly, "yearly": b.Yearly} {
+		if v != nil {
+			spec[field] = *v
+		}
+	}
 	body := object{
 		APIVersion: "factory.chainee.org/v1",
 		Kind:       "Budget",
@@ -165,6 +173,15 @@ func (c *Client) SetBudget(ctx context.Context, s core.Session, project, name st
 		delete(existing.Spec, "amount")
 	} else {
 		existing.Spec["amount"] = *amount
+	}
+	// the money fields are set the same way: absent stays absent, so a project
+	// that declared none keeps its declaration of unlimited
+	if money, ok := existing.Spec["money"].(map[string]any); ok {
+		for _, field := range []string{"weekly", "monthly", "yearly"} {
+			if v, ok := money[field].(float64); ok {
+				existing.Spec[field] = v
+			}
+		}
 	}
 	if err := c.do(ctx, "PUT", path(project, "budgets", name), s.AccessToken, existing, nil); err != nil {
 		return translate(err)

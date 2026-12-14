@@ -7,6 +7,13 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Budget page (`/budget`), the money picture across the platform: one line per
+  project's budget, one column per period — tokens per week, dollars per month
+  and per year. A blank cell is the project's own declaration: unlimited, not
+  zero. Consumption waits for a gateway to count, and the column says so.
+- The budget spec gains `unit`, `weekly`, `monthly`, `yearly` (dollars per
+  period): the CRD, the API type, the kube read and write paths, and the
+  creation audit entry name the unit the project declared.
 - Administration page (`/administration`), the platform from above: every
   project that exists and every person in it with the role they hold — read from
   the directory's own records (the Member objects), not a second membership

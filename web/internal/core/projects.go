@@ -169,6 +169,16 @@ type BudgetRow struct {
 	Phase       string `json:"phase"`
 	Consumption int64  `json:"consumption"`
 	Message     string `json:"message,omitempty"`
+	// Unit is the currency the amount is counted in: "tokens" or "dollars".
+	// A budget that predates the field is a token budget, the platform's own
+	// unit: what passes through the gateway is what the platform can count.
+	Unit string `json:"unit,omitempty"`
+	// Money fields are what a project declared in dollars, where it declared
+	// any: the per-week, per-month and per-year amounts. Absent means the
+	// project declared no money limit — unlimited in dollars, not zero.
+	Weekly  *float64 `json:"weekly,omitempty"`
+	Monthly *float64 `json:"monthly,omitempty"`
+	Yearly  *float64 `json:"yearly,omitempty"`
 }
 
 // CapabilityRow is one capability an agent may use.
@@ -192,4 +202,39 @@ func GetProject(ctx context.Context, s Session, store ProjectReader, name string
 		return ProjectDetail{}, fmt.Errorf("%w: %q is not a project name", ErrInvalid, name)
 	}
 	return store.Get(ctx, s, name)
+}
+
+// AllBudgets is the platform's money picture, one line per budget of every
+// project the person can read. It exists because "what does the platform cost"
+// is asked across projects, not per namespace — the same shape as the audit
+// trail's cross-project read.
+type AllBudgets struct {
+	Budgets []BudgetLine `json:"budgets"`
+}
+
+// BudgetLine is one project's budget: the project it bounds and the declared
+// amounts. Unlimited stays absent; that is the platform's own distinction.
+type BudgetLine struct {
+	Project string `json:"project"`
+	Budget  BudgetRow `json:"budget"`
+}
+
+// ReadAllBudgets reads each project's budgets in order. A project whose budgets
+// cannot be read is marked, not dropped: absence is worth seeing.
+func ReadAllBudgets(ctx context.Context, s Session, reader ProjectReader, projects []string) (AllBudgets, error) {
+	out := AllBudgets{Budgets: []BudgetLine{}}
+	for _, project := range projects {
+		d, err := reader.Get(ctx, s, project)
+		if err != nil {
+			out.Budgets = append(out.Budgets, BudgetLine{
+				Project: project,
+				Budget:  BudgetRow{Name: "-", Phase: "Error", Message: err.Error()},
+			})
+			continue
+		}
+		for _, b := range d.Budgets {
+			out.Budgets = append(out.Budgets, BudgetLine{Project: project, Budget: b})
+		}
+	}
+	return out, nil
 }

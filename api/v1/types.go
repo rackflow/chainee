@@ -69,6 +69,18 @@ type BudgetSpec struct {
 	// +kubebuilder:default=alert
 	// +optional
 	Policy string `json:"policy,omitempty"`
+	// Unit is the currency the amount is counted in: "tokens" or "dollars".
+	// Absent means tokens, the platform's own unit.
+	// +optional
+	Unit string `json:"unit,omitempty"`
+	// Weekly, Monthly, Yearly are dollars per period, where a project put a price
+	// on its own spend. Omitted means the project declared no money limit.
+	// +optional
+	Weekly *float64 `json:"weekly,omitempty"`
+	// +optional
+	Monthly *float64 `json:"monthly,omitempty"`
+	// +optional
+	Yearly *float64 `json:"yearly,omitempty"`
 	// Owner is the project whose spending this bounds. Derived by the operator from
 	// the namespace, never set by hand: two places to say who owns a budget is one
 	// place too many.
