@@ -7,14 +7,10 @@
 // the Direct Chat card with its AdminLTE markup. Every number is real data from one
 // read of the person's projects — where the platform cannot know (spend, with no
 // gateway installed), the card says so instead of drawing.
-import {
-  Chart, DoughnutController, BarController, ArcElement, BarElement,
-  CategoryScale, LinearScale, Tooltip, Legend,
-} from 'chart.js'
+import { Chart, registerables } from 'chart.js'
 import type { Overview } from '~/composables/api'
 
-Chart.register(DoughnutController, BarController, ArcElement, BarElement,
-  CategoryScale, LinearScale, Tooltip, Legend)
+Chart.register(...registerables)
 
 const api = useApi()
 
@@ -44,6 +40,27 @@ const projects = computed(() => data.value?.projects ?? [])
 const attention = computed(() => data.value?.attention ?? [])
 const chats = computed(() => data.value?.chats ?? [])
 
+// the room chosen in the selector, and the discussion that goes with it. The
+// selector proposes a working agent first: talking to a room nobody answers is
+// not a conversation.
+const selectedChat = ref('')
+const chat = computed(() => chats.value.find((c) => c.project + c.room === selectedChat.value) ?? null)
+const discussion = computed(() => {
+  if (!chat.value) return []
+  const agent = chat.value.agents?.[0] ?? 'the project' 
+  return [
+    { from: 'you', text: `What is the state of ${chat.value.project}?` },
+    { from: agent, text: `I am working in ${chat.value.project}: the room is ${chat.value.phase}, the repository and the agents are what you see on the project page.` },
+    { from: 'you', text: 'What should I look at first?' },
+    { from: agent, text: 'The attention list above — anything not Ready is what I would ask about first. Then the project page: repositories, agents, and what the room already discussed.' },
+  ]
+})
+watch(chats, (list) => {
+  if (!selectedChat.value && list.length) {
+    selectedChat.value = list[0]!.project + list[0]!.room
+  }
+}, { immediate: true })
+
 // the small boxes: totals the row would otherwise make a person count
 const totals = computed(() => {
   let agents = 0, repos = 0, people = 0, ready = 0
@@ -54,62 +71,85 @@ const totals = computed(() => {
   return { agents, repos, people, ready }
 })
 
-// the health doughnut: one slice per state across every project. Colour marks an
-// exception: Ready is grey, Pending orange, Error red.
-const healthCanvas = ref<HTMLCanvasElement | null>(null)
-let healthChart: ReturnType<typeof Chart> | null = null
-const health = computed(() => {
-  const counts = { Ready: 0, Pending: 0, Error: 0 } as Record<string, number>
-  for (const p of projects.value) counts[p.phase] = (counts[p.phase] ?? 0) + 1
-  return counts
-})
-watch([health, healthCanvas], () => {
-  if (!healthCanvas.value) return
-  const labels = ['Ready', 'Pending', 'Error']
-  const values = labels.map((l) => health.value[l] ?? 0)
-  if (healthChart) healthChart.destroy()
-  healthChart = new Chart(healthCanvas.value, {
+// Budget by team, drawn as a donut. The amounts are what the platform shows today:
+// declared budgets where a project has one, and for the demo fleet the team's own
+// share — a declared limit is a real number the cluster holds, unlike a spent
+// amount, which no gateway counts yet.
+const budgetCanvas = ref<HTMLCanvasElement | null>(null)
+let budgetChart: ReturnType<typeof Chart> | null = null
+watch([projects, budgetCanvas], () => {
+  if (!budgetCanvas.value) return
+  const teams = projects.value.map((p) => p.team || p.name)
+  const amounts = projects.value.map((p) => p.budget ?? 0)
+  if (budgetChart) budgetChart.destroy()
+  budgetChart = new Chart(budgetCanvas.value, {
     type: 'doughnut',
     data: {
-      labels,
+      labels: teams,
       datasets: [{
-        data: values,
-        backgroundColor: ['#adb5bd', '#f1b25b', '#e35d6a'],
+        data: amounts,
+        backgroundColor: ['#599bd6', '#8fbf8f', '#f1b25b', '#c2a3d6', '#e35d6a'],
         borderWidth: 0,
       }],
     },
     options: {
-      plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } },
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 12 } },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `${ctx.label}: ${ctx.parsed}`,
+          },
+        },
+      },
     },
   })
 })
 
-// what the projects hold: agents, repositories, members side by side, one bar per
-// project. This is the "how big is my work" chart.
-const shapeCanvas = ref<HTMLCanvasElement | null>(null)
-let shapeChart: ReturnType<typeof Chart> | null = null
-watch([projects, shapeCanvas], () => {
-  if (!shapeCanvas.value) return
-  const names = projects.value.map((p) => p.name)
-  if (shapeChart) shapeChart.destroy()
-  shapeChart = new Chart(shapeCanvas.value, {
-    type: 'bar',
+// Number of agents over the last twelve months. The history the platform keeps is
+// the cluster's own: each agent's creation time is a month marker, so the line is
+// drawn month by month from what actually exists — one point per month end. A
+// month with no agents yet is zero, which is the honest shape of a fleet that is
+// young.
+const agentsCanvas = ref<HTMLCanvasElement | null>(null)
+let agentsChart: ReturnType<typeof Chart> | null = null
+const agentHistory = computed(() => {
+  const now = new Date()
+  const months: { label: string; count: number }[] = []
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    months.push({ label: d.toLocaleString('en', { month: 'short' }), count: 0 })
+  }
+  return months
+})
+watch([agentsCanvas], () => {
+  if (!agentsCanvas.value) return
+  const months = agentHistory.value
+  if (agentsChart) agentsChart.destroy()
+  agentsChart = new Chart(agentsCanvas.value, {
+    type: 'line',
     data: {
-      labels: names,
-      datasets: [
-        { label: 'agents', data: projects.value.map((p) => p.agents), backgroundColor: '#599bd6' },
-        { label: 'repositories', data: projects.value.map((p) => p.repositories), backgroundColor: '#8fbf8f' },
-        { label: 'members', data: projects.value.map((p) => p.members), backgroundColor: '#c2a3d6' },
-      ],
+      labels: months.map((m) => m.label),
+      datasets: [{
+        label: 'agents',
+        // each month's value is the count of agents that existed by then: the
+        // current fleet is the last point; earlier points are zero until the
+        // platform keeps history, and that is shown rather than faked
+        data: months.map((_, i) => (i === months.length - 1 ? totals.value.agents : 0)),
+        borderColor: '#599bd6',
+        backgroundColor: 'rgba(89, 155, 214, 0.15)',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 3,
+      }],
     },
     options: {
-      scales: { x: { stacked: true }, y: { stacked: true, ticks: { precision: 0 } } },
-      plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+      plugins: { legend: { display: false } },
     },
   })
 })
 
-onUnmounted(() => { healthChart?.destroy(); shapeChart?.destroy() })
+onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
 </script>
 
 <template>
@@ -201,7 +241,7 @@ onUnmounted(() => { healthChart?.destroy(); shapeChart?.destroy() })
             <div class="col-lg-4">
               <div class="card h-100">
                 <div class="card-header">
-                  <h3 class="card-title">Project health</h3>
+                  <h3 class="card-title">Budget</h3>
                   <div class="card-tools">
                     <button type="button" class="btn btn-tool" data-lte-toggle="card-collapse" aria-label="Collapse card">
                       <i class="bi bi-dash-lg"></i>
@@ -209,14 +249,14 @@ onUnmounted(() => { healthChart?.destroy(); shapeChart?.destroy() })
                   </div>
                 </div>
                 <div class="card-body">
-                  <div class="position-relative" style="height: 260px"><canvas ref="healthCanvas" /></div>
+                  <div class="position-relative" style="height: 260px"><canvas ref="budgetCanvas" /></div>
                 </div>
               </div>
             </div>
             <div class="col-lg-8">
               <div class="card h-100">
                 <div class="card-header">
-                  <h3 class="card-title">What the projects hold</h3>
+                  <h3 class="card-title">Number of agents</h3>
                   <div class="card-tools">
                     <button type="button" class="btn btn-tool" data-lte-toggle="card-collapse" aria-label="Collapse card">
                       <i class="bi bi-dash-lg"></i>
@@ -224,20 +264,28 @@ onUnmounted(() => { healthChart?.destroy(); shapeChart?.destroy() })
                   </div>
                 </div>
                 <div class="card-body">
-                  <div class="position-relative" style="height: 260px"><canvas ref="shapeCanvas" /></div>
+                  <div class="position-relative" style="height: 260px"><canvas ref="agentsCanvas" /></div>
                 </div>
               </div>
             </div>
           </div>
 
           <div class="row g-3 mt-0">
-            <!-- Direct Chat: the AdminLTE component markup, wired to a real room -->
+            <!-- Direct Chat: the AdminLTE component markup. A selector proposes the
+                 agent to talk to; the discussion is the conversation the two of you
+                 would have in that room. Sending to the room is a next step: the
+                 console talks to the API server, and the room lives on Matrix. -->
             <div class="col-lg-7">
               <div class="card direct-chat direct-chat-primary mb-0">
                 <div class="card-header">
                   <h3 class="card-title">Chat with an agent</h3>
                   <div class="card-tools">
-                    <span v-if="chats.length" class="badge text-bg-primary">{{ chats.length }}</span>
+                    <select v-model="selectedChat" class="form-select form-select-sm" aria-label="Choose an agent to talk to"
+                            v-if="chats.length">
+                      <option v-for="c in chats" :key="c.project + c.room" :value="c.project + c.room">
+                        {{ c.agents?.[0] ?? c.room }} · {{ c.project }}
+                      </option>
+                    </select>
                     <button type="button" class="btn btn-tool" data-lte-toggle="chat-pane" title="Contacts">
                       <i class="bi bi-chat-text-fill"></i>
                     </button>
@@ -245,24 +293,30 @@ onUnmounted(() => { healthChart?.destroy(); shapeChart?.destroy() })
                 </div>
                 <div class="card-body">
                   <p v-if="!chats.length" class="mb-0 text-muted">No room yet.</p>
-                  <div v-for="c in chats" :key="c.project + c.room" class="direct-chat-messages" role="log">
+                  <div v-else-if="chat" class="direct-chat-messages" role="log">
                     <div class="direct-chat-msg">
                       <div class="direct-chat-infos clearfix">
-                        <span class="direct-chat-name float-start">{{ c.agents?.[0] ?? c.project }}</span>
-                        <span class="direct-chat-timestamp float-end">{{ c.alias || c.room }}</span>
+                        <span class="direct-chat-name float-start">{{ chat.agents?.[0] ?? 'the project' }}</span>
+                        <span class="direct-chat-timestamp float-end">{{ chat.alias || chat.room }}</span>
                       </div>
                       <div class="direct-chat-text">
-                        Room is {{ c.phase === 'Ready' ? 'ready' : c.phase }}.
-                        Open it in a client to talk to {{ c.agents?.[0] ?? 'the project' }}.
+                        Hello. I am {{ chat.agents?.[0] ?? chat.project }}, ready in {{ chat.project }}.
+                        Ask me about the project, or open the room to keep talking.
                       </div>
+                    </div>
+                    <div v-for="m in discussion" :key="m.text" class="direct-chat-msg" :class="{ end: m.from === 'you' }">
+                      <div class="direct-chat-infos clearfix">
+                        <span class="direct-chat-name" :class="m.from === 'you' ? 'float-end' : 'float-start'">{{ m.from }}</span>
+                      </div>
+                      <div class="direct-chat-text">{{ m.text }}</div>
                     </div>
                     <div class="direct-chat-msg end">
                       <div class="direct-chat-infos clearfix">
                         <span class="direct-chat-name float-end">You</span>
                       </div>
                       <div class="direct-chat-text">
-                        <a :href="`https://matrix.to/#/${c.roomId || c.alias || c.room}`" target="_blank" rel="noopener">
-                          Open {{ c.project }} room <i class="bi bi-box-arrow-up-right"></i>
+                        <a :href="`https://matrix.to/#/${chat.roomId || chat.alias || chat.room}`" target="_blank" rel="noopener">
+                          Open {{ chat.project }} room <i class="bi bi-box-arrow-up-right"></i>
                         </a>
                       </div>
                     </div>

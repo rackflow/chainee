@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"sort"
+	"strings"
 )
 
 // Overview is what one person's projects add up to, and what among them is not
@@ -38,6 +39,49 @@ type ProjectSummary struct {
 	Members      int    `json:"members"`
 	Repositories int    `json:"repositories"`
 	Agents       int    `json:"agents"`
+	// Budget is the amount the project declared it may spend. Absent means the
+	// project has not declared a limit, which is not the same as unlimited.
+	Budget *int64 `json:"budget,omitempty"`
+}
+
+// invitedAgents are the chat agents invited to a room: the room's invitations,
+// matched against the agents the project holds, filtered to chat harnesses that are
+// Ready. The match is by name: the agent protonphoton-discuss invites
+// @protonphoton-discuss-bot, the bot account is the agent with a bot suffix, and a
+// room that invited no agent invites nobody.
+func invitedAgents(room RoomRow, agents []AgentRow) []string {
+	// who the room invited, as local parts of matrix ids
+	invited := map[string]bool{}
+	for _, id := range room.Members {
+		// "@protonphoton-discuss-bot:server" -> "protonphoton-discuss-bot"
+		at := strings.Index(id, "@")
+		colon := strings.Index(id, ":")
+		if at < 0 || colon < 0 || colon < at {
+			continue
+		}
+		invited[id[at+1:colon]] = true
+	}
+	var out []string
+	for _, a := range agents {
+		if a.Harness != "chat" || a.Phase != "Ready" {
+			continue
+		}
+		if invited[a.Name+"-bot"] || invited[a.Name] {
+			out = append(out, a.Name)
+		}
+	}
+	return out
+}
+
+// declaredBudget is the amount a project declared it may spend: the first budget
+// that carries an amount. No budget, or none with an amount, is no declared limit.
+func declaredBudget(rows []BudgetRow) *int64 {
+	for _, b := range rows {
+		if b.Amount != nil {
+			return b.Amount
+		}
+	}
+	return nil
 }
 
 // Attention is one thing that is not Ready, and where it is.
@@ -73,6 +117,7 @@ func BuildOverview(details []ProjectDetail) Overview {
 		out.Projects = append(out.Projects, ProjectSummary{
 			Name: d.Project.Name, Team: d.Project.Team, Phase: d.Project.Phase,
 			Members: len(d.Members), Repositories: len(d.Repositories), Agents: len(d.Agents),
+			Budget: declaredBudget(d.Budgets),
 		})
 		if d.Project.Phase != "Ready" {
 			out.Attention = append(out.Attention, Attention{
@@ -116,13 +161,12 @@ func BuildOverview(details []ProjectDetail) Overview {
 		for _, room := range d.Rooms {
 			chat := Chat{Project: d.Project.Name, Room: room.Name,
 				Alias: room.Alias, RoomID: room.RoomID, Phase: room.Phase}
-			// who in this project would answer here: a chat agent joins the project's
-			// rooms; a shell agent keeps to its own
-			for _, a := range d.Agents {
-				if a.Harness == "chat" && a.Phase == "Ready" {
-					chat.Agents = append(chat.Agents, a.Name)
-				}
-			}
+			// who answers here: a chat agent that is invited to the room. The room
+			// carries the invitations, so the pairing is the cluster's own, not a
+			// guess: an agent invited to the room, ready, is the agent to talk to.
+			// A shell agent keeps to its own workspace and is never proposed here.
+			invited := invitedAgents(room, d.Agents)
+			chat.Agents = invited
 			out.Chats = append(out.Chats, chat)
 		}
 	}

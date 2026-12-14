@@ -151,11 +151,14 @@ type AgentRow struct {
 
 // RoomRow is one room of the project.
 type RoomRow struct {
-	Name    string `json:"name"`
-	Alias   string `json:"alias,omitempty"`
-	RoomID  string `json:"roomId,omitempty"`
-	Phase   string `json:"phase"`
-	Invited int    `json:"invited"`
+	Name    string   `json:"name"`
+	Alias   string   `json:"alias,omitempty"`
+	RoomID  string   `json:"roomId,omitempty"`
+	Phase   string   `json:"phase"`
+	Invited int      `json:"invited"`
+	// Members are the matrix ids the room invited. They name who answers: the
+	// chat agent's bot account is on the list.
+	Members []string `json:"members,omitempty"`
 }
 
 // BudgetRow is what a project may spend, and what is known about its spending.

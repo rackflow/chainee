@@ -26,6 +26,7 @@ export type BudgetRow = {
 export type ProjectSummary = {
   name: string; team: string; phase: string
   members: number; repositories: number; agents: number
+  budget?: number | null
 }
 export type Attention = {
   project: string; kind: string; name: string; phase: string; message?: string

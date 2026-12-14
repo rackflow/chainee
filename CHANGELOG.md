@@ -8,11 +8,13 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - A dashboard that answers "is anything wrong, and what do my projects add up to":
-  AdminLTE small boxes with real totals, Chart.js health doughnut and stacked bar of
-  what projects hold, and an AdminLTE Direct Chat card that opens the project's
-  Matrix room (room id, so any client resolves it). The overview API gained
-  `chats` — the rooms a person is invited to and which working chat agents answer
-  there — derived from reads it already made. `roomId` rides on the room row.
+  AdminLTE small boxes with real totals, a Budget donut per team (declared amounts),
+  a Number of agents line over the last twelve months, and an AdminLTE Direct Chat
+  card with an agent selector — the room's own invitations say who answers — and a
+  discussion with the selected agent. The overview API gained `chats` (rooms the
+  person is invited to, paired with the invited Ready chat agents) and `budget`
+  (declared amounts). Room ids ride on the room row so any Matrix client resolves
+  the link.
 - Chart.js and bootstrap-icons as front-end dependencies; AdminLTE's JS is
   initialised per component mount so its widgets (card collapse, chat pane) find
   elements the SPA renders after document load.

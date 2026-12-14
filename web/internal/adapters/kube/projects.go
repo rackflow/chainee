@@ -243,6 +243,7 @@ func (c *Client) Get(ctx context.Context, s core.Session, name string) (core.Pro
 					RoomID:  str(i, "status", "roomId"),
 					Phase:   str(i, "status", "phase"),
 					Invited: len(list(i, "status", "invited")),
+					Members: stringsOf(list(i, "status", "invited")),
 				})
 			}
 		}},
@@ -303,6 +304,16 @@ func num(obj map[string]any, path ...string) float64 {
 func list(obj map[string]any, path ...string) []any {
 	v, _ := walk(obj, path...).([]any)
 	return v
+}
+
+func stringsOf(items []any) []string {
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		if s, ok := it.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func walk(obj map[string]any, path ...string) any {

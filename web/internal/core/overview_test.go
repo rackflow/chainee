@@ -150,10 +150,34 @@ func TestReadOverviewSurvivesOneUnreadableProject(t *testing.T) {
 	}
 }
 
+func TestSummaryCarriesTheDeclaredBudget(t *testing.T) {
+	o := BuildOverview([]ProjectDetail{{
+		Project: Project{Name: "billing", Phase: "Ready"},
+		Budgets: []BudgetRow{
+			{Name: "unlimited"},
+			{Name: "core", Amount: ptr(5000)},
+		},
+	}})
+	if o.Projects[0].Budget == nil || *o.Projects[0].Budget != 5000 {
+		t.Errorf("budget = %+v, want the declared 5000", o.Projects[0].Budget)
+	}
+
+	o = BuildOverview([]ProjectDetail{{Project: Project{Name: "quiet", Phase: "Ready"}}})
+	if o.Projects[0].Budget != nil {
+		t.Errorf("budget = %+v, want absent: nothing declared", o.Projects[0].Budget)
+	}
+}
+
+func ptr(v int64) *int64 { return &v }
+
 func TestChatsComeFromRoomsAndChatAgents(t *testing.T) {
 	o := BuildOverview([]ProjectDetail{{
 		Project: Project{Name: "billing", Phase: "Ready"},
-		Rooms:   []RoomRow{{Name: "billing-general", Alias: "#billing-general:x", RoomID: "!abc:x", Phase: "Ready"}},
+		Rooms: []RoomRow{{
+			Name: "billing-general", Alias: "#billing-general:x", RoomID: "!abc:x", Phase: "Ready",
+			// the room invited the discuss agent's bot account, and nobody else
+			Members: []string{"@discuss-bot:demo.chainee.org", "@mary:demo.chainee.org"},
+		}},
 		Agents: []AgentRow{
 			{Name: "discuss", Harness: "chat", Phase: "Ready"},
 			{Name: "lead", Harness: "standard", Phase: "Ready"},
@@ -167,16 +191,17 @@ func TestChatsComeFromRoomsAndChatAgents(t *testing.T) {
 	if chat.Room != "billing-general" || chat.Alias != "#billing-general:x" || chat.RoomID != "!abc:x" {
 		t.Errorf("chat = %+v, want the room's identity", chat)
 	}
-	// only a working chat agent is offered as someone to talk to
+	// the room invited discuss's bot, so discuss is the agent to talk to: only a
+	// working chat agent, and only one the room invited
 	if len(chat.Agents) != 1 || chat.Agents[0] != "discuss" {
-		t.Errorf("agents = %+v, want only the Ready chat agent", chat.Agents)
+		t.Errorf("agents = %+v, want only the invited Ready chat agent", chat.Agents)
 	}
 }
 
 func TestShellAgentStaysOutOfTheProjectChat(t *testing.T) {
 	o := BuildOverview([]ProjectDetail{{
 		Project: Project{Name: "billing", Phase: "Ready"},
-		Rooms:   []RoomRow{{Name: "billing-general", Phase: "Ready"}},
+		Rooms:   []RoomRow{{Name: "billing-general", Phase: "Ready", Members: []string{"@lead-bot:demo.chainee.org"}}},
 		Agents:  []AgentRow{{Name: "lead", Harness: "standard", Phase: "Ready"}},
 	}})
 	if len(o.Chats) != 1 || len(o.Chats[0].Agents) != 0 {
