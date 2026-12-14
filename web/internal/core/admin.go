@@ -375,3 +375,53 @@ func DeleteObject(ctx context.Context, s Session, editor ProjectEditor, project,
 	}
 	return Record(ctx, s, editor, project, "delete", kind, name, "")
 }
+
+// Administration is what the platform looks like from above: every project that
+// exists, and every person in it, with the role they hold. It is the answer to
+// "who is where" for the person who administers the platform, and it is built
+// from the directory's own records — the Member objects the operator writes — not
+// from a second membership store.
+type Administration struct {
+	Projects []AdminProject `json:"projects"`
+	Members  []AdminMember  `json:"members"`
+}
+
+// AdminProject is one project of the platform, with its team and phase.
+type AdminProject struct {
+	Name  string `json:"name"`
+	Team  string `json:"team"`
+	Phase string `json:"phase"`
+}
+
+// AdminMember is one person of one project: the handle, the role, and the project.
+type AdminMember struct {
+	Project string `json:"project"`
+	Name    string `json:"name"`
+	Handle  string `json:"handle"`
+	Role    string `json:"role"`
+	Phase   string `json:"phase"`
+}
+
+// AdminReader is the directory as the administration view needs it: the
+// memberships, read with the server's identity.
+type AdminReader interface {
+	AdminMembers(ctx context.Context) ([]AdminMember, error)
+}
+
+// BuildAdministration assembles the view: the memberships as the directory knows
+// them, grouped under the projects they live in. The directory is the source of
+// truth for who is where; nothing here invents a person.
+func BuildAdministration(members []AdminMember) Administration {
+	out := Administration{Members: members}
+	if out.Members == nil {
+		out.Members = []AdminMember{}
+	}
+	seen := map[string]bool{}
+	for _, m := range out.Members {
+		if !seen[m.Project] {
+			seen[m.Project] = true
+			out.Projects = append(out.Projects, AdminProject{Name: m.Project, Phase: m.Phase})
+		}
+	}
+	return out
+}

@@ -73,6 +73,43 @@ func (c *Client) Members(ctx context.Context) ([]core.Membership, error) {
 	return members, nil
 }
 
+// AdminMembers lists every membership in the cluster with the server's identity,
+// enriched with the role each holds: the directory's own record of who is where,
+// which is what the administration view is built from.
+func (c *Client) AdminMembers(ctx context.Context) ([]core.AdminMember, error) {
+	var out struct {
+		Items []struct {
+			Metadata struct {
+				Namespace string `json:"namespace"`
+				Name      string `json:"name"`
+			} `json:"metadata"`
+			Spec struct {
+				Principal struct {
+					Handle string `json:"handle"`
+				} `json:"principal"`
+				Role string `json:"role"`
+			} `json:"spec"`
+			Status struct {
+				Phase string `json:"phase"`
+			} `json:"status"`
+		} `json:"items"`
+	}
+	if err := c.do(ctx, "GET", "/apis/factory.chainee.org/v1/members", c.saToken, nil, &out); err != nil {
+		return nil, err
+	}
+	members := make([]core.AdminMember, 0, len(out.Items))
+	for _, item := range out.Items {
+		members = append(members, core.AdminMember{
+			Project: item.Metadata.Namespace,
+			Name:    item.Metadata.Name,
+			Handle:  item.Spec.Principal.Handle,
+			Role:    item.Spec.Role,
+			Phase:   item.Status.Phase,
+		})
+	}
+	return members, nil
+}
+
 // CanRead asks the cluster whether this person may see one project, using their own
 // token. The answer is the cluster's; nothing here decides.
 func (c *Client) CanRead(ctx context.Context, s core.Session, namespace string) (bool, error) {

@@ -267,3 +267,27 @@ func (f *fakeEditor) SetBudget(context.Context, Session, string, string, *int64,
 	f.writes++
 	return f.err
 }
+
+func TestBuildAdministrationGroupsWhatTheDirectorySays(t *testing.T) {
+	a := BuildAdministration([]AdminMember{
+		{Project: "billing", Name: "mary", Handle: "mary@example.com", Role: "maintainer", Phase: "Ready"},
+		{Project: "billing", Name: "sam", Handle: "sam@example.com", Role: "developer", Phase: "Ready"},
+		{Project: "gamma", Name: "sam", Handle: "sam@example.com", Role: "maintainer", Phase: "Pending"},
+	})
+	if len(a.Projects) != 2 {
+		t.Fatalf("projects = %+v, want two", a.Projects)
+	}
+	if a.Projects[0].Name != "billing" || a.Projects[1].Name != "gamma" {
+		t.Errorf("order = %+v", a.Projects)
+	}
+	if len(a.Members) != 3 {
+		t.Errorf("members = %+v", a.Members)
+	}
+}
+
+func TestBuildAdministrationWithNoMembersIsEmpty(t *testing.T) {
+	a := BuildAdministration(nil)
+	if len(a.Projects) != 0 || a.Members == nil {
+		t.Errorf("administration = %+v, want empty", a)
+	}
+}

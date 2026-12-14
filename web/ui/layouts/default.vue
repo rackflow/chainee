@@ -40,7 +40,7 @@ const menu = computed<Item[]>(() => [
   { label: 'Agents', to: '/agents', built: true },
   { label: 'Audit', to: '/audit', built: true },
   { label: 'Templates', to: '/templates', built: true, when: isPlatform.value },
-  { label: 'Administration', to: '/administration', built: false, when: isPlatform.value },
+  { label: 'Administration', to: '/administration', built: true, when: isPlatform.value },
 ])
 
 const visible = computed(() => menu.value.filter((i) => i.when === undefined || i.when))

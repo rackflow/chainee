@@ -28,6 +28,9 @@ type API struct {
 	// Specs edits one agent's own rule layers, and Audit reads the trail.
 	Specs    core.SpecEditor
 	Audit    core.AuditReader
+	// Admin is the directory's record of who is where, read with the server's
+	// identity: the administration view is built from it.
+	Admin    core.AdminReader
 	// Teams reads and writes the platform's tenants: the team list and its users.
 	Teams    core.TeamReader
 	Catalog  func(ctx context.Context) (core.Catalog, error)
@@ -48,6 +51,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("/api/overview", a.overview)
 	mux.HandleFunc("/api/teams", a.teams)
 	mux.HandleFunc("/api/audit", a.allAudit)
+	mux.HandleFunc("/api/administration", a.administration)
 	return mux
 }
 
@@ -104,6 +108,32 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, o)
+}
+
+// administration is the platform from above: every project that exists and every
+// person in it, with the role they hold. Read with the server's identity because
+// the question is the platform's, not one person's membership — the same question
+// the directory answers for the menu.
+func (a *API) administration(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.Sessions.Current(r); !ok {
+		writeError(w, http.StatusUnauthorized, "not signed in")
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeError(w, http.StatusMethodNotAllowed, "use GET")
+		return
+	}
+	if a.Admin == nil {
+		writeJSON(w, http.StatusOK, core.Administration{Members: []core.AdminMember{}})
+		return
+	}
+	members, err := a.Admin.AdminMembers(r.Context())
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, core.BuildAdministration(members))
 }
 
 // allAudit is the trail across every project the person can read: every recorded

@@ -7,6 +7,11 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Administration page (`/administration`), the platform from above: every
+  project that exists and every person in it with the role they hold — read from
+  the directory's own records (the Member objects), not a second membership
+  store. `/api/administration` lists them with the server's identity; the page
+  is gated on the platform group like Templates.
 - The login page is AdminLTE's login page: the `login-page` body, the `login-box`
   card, the logo, the primary button — styled with the front end's own bundle
   (the entry CSS carries AdminLTE, Bootstrap and bootstrap-icons), so the splash

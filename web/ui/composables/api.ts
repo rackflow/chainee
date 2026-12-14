@@ -24,6 +24,13 @@ export type BudgetRow = {
   phase: string; consumption: number; message?: string
 }
 export type Team = { name: string; owner: string }
+export type AdminProject = { name: string; team: string; phase: string }
+export type AdminMember = {
+  project: string; name: string; handle: string; role: string; phase: string
+}
+export type Administration = {
+  projects: AdminProject[] | null; members: AdminMember[] | null
+}
 export type UserRow = {
   handle: string; role: string; phase: string; project: string
 }
@@ -120,6 +127,7 @@ export const useApi = () => ({
     call<ProjectDetail>(`/api/projects/${encodeURIComponent(name)}`),
   catalog: () => call<Catalog>('/api/catalog'),
   teams: () => call<{ teams: Team[] }>('/api/teams').then((r) => r.teams ?? []),
+  administration: () => call<Administration>('/api/administration'),
   addTeam: (t: { name: string; owner: string }) =>
     call<Team>('/api/teams', { method: 'POST', body: JSON.stringify(t) }),
 

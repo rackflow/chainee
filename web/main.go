@@ -146,6 +146,7 @@ func main() {
 		Specs:    s.api,
 		Audit:    s.api,
 		Teams:    s.api,
+		Admin:    s.api,
 		Catalog:  s.api.Catalog,
 		Discover: func(ctx context.Context, cs core.Session) (core.Discovery, error) {
 			return core.Discover(ctx, cs, s.api, s.api, s.cache, realClock{})
