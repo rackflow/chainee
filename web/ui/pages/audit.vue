@@ -91,8 +91,7 @@ const when = (at: string) => {
         <!-- end::Card -->
 
         <p v-if="entries.length" class="small text-muted">
-          The trail the console keeps as it works. Agent-driven changes join it from
-          the audit side when API-server audit logging lands.
+          Recorded as it happens. An event without a name is not recorded.
         </p>
       </template>
     </div>

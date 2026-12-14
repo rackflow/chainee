@@ -17,7 +17,9 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
   every project the person can read, newest first — one row per recorded event
   (when, who, action, object, project, details). `/api/audit` gathers the
   per-project trails through one read per namespace; a project that cannot be
-  read is marked, not dropped.
+  read is marked, not dropped. Its footer says what the trail is for the person:
+  "Recorded as it happens. An event without a name is not recorded." — not the
+  roadmap.
 - Teams page (`/teams`): the platform's own tenant list (`/api/teams`, backed by
   the Team CRD) plus a **Create team** button, a full **Users** list on the main
   page (every person in every project this person can see), and per-team users:
