@@ -63,6 +63,43 @@ func Record(ctx context.Context, s Session, store AuditWriter, project, action, 
 	return store.Append(ctx, s, project, event)
 }
 
+// AllAudit is the trail across every project the person can read, newest first,
+// each event marked with the project it happened in. It exists because "what did
+// we do" is asked across the platform, not per namespace — the same question the
+// teams page asks about people.
+type AllAudit struct {
+	Events []AuditEntry `json:"events"`
+}
+
+// AuditEntry is one event with its project named: the trail the cross-project read
+// returns, and every project's own read returns the same shape with one name in it.
+type AuditEntry struct {
+	Project string     `json:"project"`
+	Event   AuditEvent `json:"event"`
+}
+
+// ReadAllAudit reads each project the caller named, in order, and returns their
+// events together. A project whose trail cannot be read is marked, not dropped:
+// absence is worth seeing, as it is per project.
+func ReadAllAudit(ctx context.Context, s Session, store AuditReader, projects []string) (AllAudit, error) {
+	out := AllAudit{Events: []AuditEntry{}}
+	for _, project := range projects {
+		a, err := store.Events(ctx, s, project)
+		if err != nil {
+			out.Events = append(out.Events, AuditEntry{
+				Project: project,
+				Event:   AuditEvent{At: time.Time{}, Who: "unknown", Action: "unreadable", Kind: "audit", Name: project},
+			})
+			continue
+		}
+		for _, e := range a.Events {
+			out.Events = append(out.Events, AuditEntry{Project: project, Event: e})
+		}
+	}
+	sort.Slice(out.Events, func(i, j int) bool { return out.Events[i].Event.At.After(out.Events[j].Event.At) })
+	return out, nil
+}
+
 // ReadAudit returns the project's events, newest first. A project with no
 // record yet is an empty trail, not an error: absence of history is itself
 // worth seeing.

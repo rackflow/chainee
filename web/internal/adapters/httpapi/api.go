@@ -47,6 +47,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("/api/catalog", a.catalog)
 	mux.HandleFunc("/api/overview", a.overview)
 	mux.HandleFunc("/api/teams", a.teams)
+	mux.HandleFunc("/api/audit", a.allAudit)
 	return mux
 }
 
@@ -103,6 +104,37 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, o)
+}
+
+// allAudit is the trail across every project the person can read: every recorded
+// action, newest first, each event marked with its project. The per-project read
+// stays for a project page; this is the platform's own question — "what did we do".
+func (a *API) allAudit(w http.ResponseWriter, r *http.Request) {
+	s, ok := a.Sessions.Current(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "not signed in")
+		return
+	}
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeError(w, http.StatusMethodNotAllowed, "use GET")
+		return
+	}
+	if a.Audit == nil {
+		writeJSON(w, http.StatusOK, core.AllAudit{Events: []core.AuditEntry{}})
+		return
+	}
+	d, err := a.Discover(r.Context(), s)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	all, err := core.ReadAllAudit(r.Context(), s, a.Audit, d.Projects)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, all)
 }
 
 // teams is the platform's tenant list: what teams exist, and who owns each. The

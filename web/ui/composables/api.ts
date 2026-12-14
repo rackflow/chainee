@@ -52,6 +52,7 @@ export type AgentDetail = {
 export type AuditEvent = {
   at: string; who: string; action: string; kind: string; name: string; details?: string
 }
+export type AuditEntry = { project: string; event: AuditEvent }
 export type CatalogEntry = { name: string; detail?: string; specs?: SpecRef[] }
 export type Catalog = { templates: CatalogEntry[] | null; harnesses: CatalogEntry[] | null }
 
@@ -140,6 +141,8 @@ export const useApi = () => ({
     }),
   audit: (project: string) =>
     call<{ events: AuditEvent[] }>(`/api/projects/${p(project)}/audit`).then((r) => r.events ?? []),
+  allAudit: () =>
+    call<{ events: AuditEntry[] }>('/api/audit').then((r) => r.events ?? []),
 
   addBudget: (project: string, body: { name: string; amount?: number | null; policy: string }) =>
     call(`/api/projects/${p(project)}/budgets`, { method: 'POST', body: JSON.stringify(body) }),

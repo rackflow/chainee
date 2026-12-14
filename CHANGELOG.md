@@ -13,6 +13,11 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
   button is gone: the selector is the control.
 - Spend card is a condensed full-width table (Period | Cost) with the fleet's
   costs: Week / Month / Year, amounts like 2 341.57$ / 9 873.24$ / 118 478.92$.
+- Audit page (`/audit`), replacing Messages in the sidebar: the trail across
+  every project the person can read, newest first — one row per recorded event
+  (when, who, action, object, project, details). `/api/audit` gathers the
+  per-project trails through one read per namespace; a project that cannot be
+  read is marked, not dropped.
 - Teams page (`/teams`): the platform's own tenant list (`/api/teams`, backed by
   the Team CRD) plus a **Create team** button, a full **Users** list on the main
   page (every person in every project this person can see), and per-team users:
