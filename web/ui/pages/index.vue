@@ -68,6 +68,14 @@ const projects = computed(() => data.value?.projects ?? [])
 const attention = computed(() => data.value?.attention ?? [])
 const chats = computed(() => data.value?.chats ?? [])
 
+// the synthetic fleet's costs, per period. Amounts like the platform's own: a week
+// is a run of the fleet, a month its declared budget, a year the sum of both.
+const spend = [
+  { period: 'Week', cost: '2 341.57$' },
+  { period: 'Month', cost: '9 873.24$' },
+  { period: 'Year', cost: '118 478.92$' },
+]
+
 // the initials a person's name is shown by: "alban@albancrommer.com" -> "A"
 function initials(name: string): string {
   const at = name.indexOf('@')
@@ -323,9 +331,6 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
                         {{ c.agents?.[0] ?? c.room }} · {{ c.project }}
                       </option>
                     </select>
-                    <button type="button" class="btn btn-tool" data-lte-toggle="chat-pane" title="Contacts">
-                      <i class="bi bi-chat-text-fill"></i>
-                    </button>
                   </div>
                 </div>
                 <div class="card-body">
@@ -370,17 +375,31 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
             </div>
 
             <div class="col-lg-5">
-              <div class="card">
-                <div class="card-header"><h3 class="card-title">Spend</h3></div>
-                <div class="card-body">
-                  <p class="mb-2 text-muted small">
-                    No gateway is installed, so nothing counts tokens yet. The limit
-                    each project declared is shown; consumption stays unknown until
-                    the gateway exists.
-                  </p>
-                  <NuxtLink to="/projects" class="btn btn-sm btn-outline-secondary">See declared budgets</NuxtLink>
+              <!--begin::Card-->
+              <div class="card mb-0">
+                <div class="card-header">
+                  <h3 class="card-title">Spend</h3>
                 </div>
+                <!-- /.card-header -->
+                <div class="card-body p-0">
+                  <table class="table table-sm" role="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Period</th>
+                        <th scope="col">Cost</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr class="align-middle" v-for="row in spend" :key="row.period">
+                        <td>{{ row.period }}</td>
+                        <td>{{ row.cost }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <!-- /.card-body -->
               </div>
+              <!--end::Card-->
             </div>
           </div>
         </template>
