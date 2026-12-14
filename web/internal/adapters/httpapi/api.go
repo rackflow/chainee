@@ -28,6 +28,8 @@ type API struct {
 	// Specs edits one agent's own rule layers, and Audit reads the trail.
 	Specs    core.SpecEditor
 	Audit    core.AuditReader
+	// Teams reads and writes the platform's tenants: the team list and its users.
+	Teams    core.TeamReader
 	Catalog  func(ctx context.Context) (core.Catalog, error)
 	Discover func(ctx context.Context, s core.Session) (core.Discovery, error)
 	// Forget drops this person's cached discovery. A write changes what they are in,
@@ -44,6 +46,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("/api/projects/", a.projectPath)
 	mux.HandleFunc("/api/catalog", a.catalog)
 	mux.HandleFunc("/api/overview", a.overview)
+	mux.HandleFunc("/api/teams", a.teams)
 	return mux
 }
 
@@ -100,6 +103,48 @@ func (a *API) overview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, o)
+}
+
+// teams is the platform's tenant list: what teams exist, and who owns each. The
+// write creates one; a team is not a namespace, so it has no lifecycle beyond the
+// object.
+func (a *API) teams(w http.ResponseWriter, r *http.Request) {
+	s, ok := a.Sessions.Current(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "not signed in")
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		teams, err := a.Teams.ListTeams(r.Context(), s)
+		if err != nil {
+			writeError(w, http.StatusBadGateway, err.Error())
+			return
+		}
+		if teams == nil {
+			teams = []core.Team{}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"teams": teams})
+	case http.MethodPost:
+		if !sameOrigin(r) {
+			writeError(w, http.StatusForbidden, "cross-origin write refused")
+			return
+		}
+		var in core.NewTeam
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "the body must be JSON: "+err.Error())
+			return
+		}
+		team, err := core.AddTeam(r.Context(), s, a.Teams, in)
+		if err != nil {
+			writeError(w, statusFor(err), err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, team)
+	default:
+		w.Header().Set("Allow", http.MethodGet+", "+http.MethodPost)
+		writeError(w, http.StatusMethodNotAllowed, "use GET or POST")
+	}
 }
 
 // projects lists what the person is in, and creates a new one.
