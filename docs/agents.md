@@ -38,6 +38,29 @@ The rules an agent follows are **Markdown in git**, not text in the object. Laye
 are cloned, concatenated in order, hashed, and mounted at `/specs`. A later layer
 can contradict an earlier one; that is what precedence means.
 
+### The levels
+
+The layer list is where rules of different reach meet, from the general to the
+specific:
+
+| level | carried by | written by |
+|---|---|---|
+| company | the template | the platform |
+| project | — not built; would slot between template and agent | — |
+| agent | `agent.spec.specs` | a maintainer, or an agent holding a capability that grants it |
+| human developer | — later; same mechanism, one more list | — |
+
+The template stays the company's word. An agent's own layers come **after** the
+template's — the order is the precedence, so an agent specialises what it was built
+from, and the console shows the two sources marked separately. A layer name may
+appear once; a list with the same name twice has no order between them.
+
+Dynamic here means agents participate, not that rules edit themselves: an agent
+holding a capability granting `update` on agents changes spec layers through the
+same API a maintainer uses, reconciled and rolled like any other write. A spec
+refiner is then a template plus that capability — configuration, not code. Every
+such change lands in the project's audit trail.
+
 `model` is the model the behaviour asks for. Which models the platform serves is
 the gateway's business; see `docs/gateway.md`.
 
@@ -100,8 +123,8 @@ spec:
 ```
 
 `status.revision` hashes everything that shapes it: template, harness, resolved
-specs, resolved skills, the entrypoint, the image. When it changes the workload is
-replaced. A `chat` agent also **retires its conversation** on a revision change,
+specs (template's and the agent's own), resolved skills, the entrypoint, the image.
+When it changes the workload is replaced. A `chat` agent also **retires its conversation** on a revision change,
 because a conversation remembers what it concluded under the behaviour it had at
 the time.
 
