@@ -13,6 +13,10 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
   button is gone: the selector is the control.
 - Spend card is a condensed full-width table (Period | Cost) with the fleet's
   costs: Week / Month / Year, amounts like 2 341.57$ / 9 873.24$ / 118 478.92$.
+- Teams page (`/teams`): projects grouped by team, one row per team with its
+  projects, ready count, agents and people; the shape only — nothing runs under a
+  team yet. Agents page (`/agents`): the whole fleet cross-project, every agent
+  linking to its own page; sidebar entries built.
 - The dashboard draws a synthetic demo fleet by default: the real provider is
   unplugged behind one flag (`SYNTHETIC`), the fleet is shaped like the API's
   answer so the page logic is unchanged. Re-plugging is one line. Charts take the
