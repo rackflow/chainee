@@ -265,6 +265,12 @@ type AgentSpec struct {
 	// attach to the instance, never the template: one behaviour can run with two
 	// different sets of powers.
 	Capabilities []string `json:"capabilities,omitempty"`
+	// Specs are the agent's own rule layers, appended after the template's: a
+	// later layer wins, so an agent specialises its template. Empty means the
+	// template's behaviour alone. Written by a maintainer, or by an agent that
+	// holds a capability granting it — and every such change lands in the
+	// project's audit trail.
+	Specs []SpecSource `json:"specs,omitempty"`
 }
 
 type AgentStatus struct {

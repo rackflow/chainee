@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -135,6 +136,9 @@ type SpecRef struct {
 // part across domains, so the store may append a suffix and the console must report
 // what actually exists.
 type ProjectEditor interface {
+	// AuditWriter is part of the editor because every write below must be
+	// attributable: the console records what it did, as the person who did it.
+	AuditWriter
 	CreateMember(ctx context.Context, s Session, project string, m Member) (name string, err error)
 	SetMemberRole(ctx context.Context, s Session, project, name, role string) (newName string, err error)
 	CreateRepository(ctx context.Context, s Session, project string, r Repository) error
@@ -207,6 +211,9 @@ func AddMember(ctx context.Context, s Session, editor ProjectEditor, project str
 	if name == "" {
 		name = memberLabel(in.Handle)
 	}
+	if err := Record(ctx, s, editor, project, "create", "member", name, in.Handle+" as "+in.Role); err != nil {
+		return Member{}, err
+	}
 	return Member{Name: name, Handle: in.Handle, Role: in.Role, Phase: "Pending"}, nil
 }
 
@@ -224,8 +231,10 @@ func SetMemberRole(ctx context.Context, s Session, editor ProjectEditor, project
 	if !validRole(role) {
 		return fmt.Errorf("%w: role %q must be %s or %s", ErrInvalid, role, RoleMaintainer, RoleDeveloper)
 	}
-	_, err := editor.SetMemberRole(ctx, s, project, name, role)
-	return err
+	if _, err := editor.SetMemberRole(ctx, s, project, name, role); err != nil {
+		return err
+	}
+	return Record(ctx, s, editor, project, "update", "member", name, "role: "+role)
 }
 
 // AddRepository validates, then adds.
@@ -249,6 +258,13 @@ func AddRepository(ctx context.Context, s Session, editor ProjectEditor, project
 		}
 	}
 	if err := editor.CreateRepository(ctx, s, project, Repository{Name: in.Name, Mode: in.Mode, URL: in.URL}); err != nil {
+		return Repository{}, err
+	}
+	detail := in.Mode
+	if in.URL != "" {
+		detail += " from " + in.URL
+	}
+	if err := Record(ctx, s, editor, project, "create", "repository", in.Name, detail); err != nil {
 		return Repository{}, err
 	}
 	return Repository{Name: in.Name, Mode: in.Mode, URL: in.URL, Phase: "Pending"}, nil
@@ -278,6 +294,10 @@ func AddAgent(ctx context.Context, s Session, editor ProjectEditor, project stri
 		Name: in.Name, Template: in.Template, Harness: in.Harness, Capabilities: caps}); err != nil {
 		return Agent{}, err
 	}
+	if err := Record(ctx, s, editor, project, "create", "agent", in.Name,
+		in.Template+" on "+in.Harness); err != nil {
+		return Agent{}, err
+	}
 	return Agent{Name: in.Name, Template: in.Template, Harness: in.Harness, Capabilities: caps, Phase: "Pending"}, nil
 }
 
@@ -304,6 +324,14 @@ func AddBudget(ctx context.Context, s Session, editor ProjectEditor, project str
 	if err := editor.CreateBudget(ctx, s, project, Budget{Name: in.Name, Amount: in.Amount, Policy: in.Policy}); err != nil {
 		return Budget{}, err
 	}
+	amount := "no limit"
+	if in.Amount != nil {
+		amount = strconv.FormatInt(*in.Amount, 10) + " tokens a week"
+	}
+	if err := Record(ctx, s, editor, project, "create", "budget", in.Name,
+		amount+", "+in.Policy); err != nil {
+		return Budget{}, err
+	}
 	return Budget{Name: in.Name, Amount: in.Amount, Policy: in.Policy, Phase: "Pending"}, nil
 }
 
@@ -319,7 +347,14 @@ func SetBudget(ctx context.Context, s Session, editor ProjectEditor, project, na
 	if amount != nil && *amount < 0 {
 		return fmt.Errorf("%w: a budget cannot spend less than nothing", ErrInvalid)
 	}
-	return editor.SetBudget(ctx, s, project, name, amount, policy)
+	if err := editor.SetBudget(ctx, s, project, name, amount, policy); err != nil {
+		return err
+	}
+	shown := "no limit"
+	if amount != nil {
+		shown = strconv.FormatInt(*amount, 10) + " tokens a week"
+	}
+	return Record(ctx, s, editor, project, "update", "budget", name, shown+", "+policy)
 }
 
 // DeleteObject removes one member, repository, agent or budget.
@@ -332,5 +367,8 @@ func DeleteObject(ctx context.Context, s Session, editor ProjectEditor, project,
 	if !dnsLabel.MatchString(name) {
 		return fmt.Errorf("%w: %q is not an object name", ErrInvalid, name)
 	}
-	return editor.DeleteObject(ctx, s, project, kind, name)
+	if err := editor.DeleteObject(ctx, s, project, kind, name); err != nil {
+		return err
+	}
+	return Record(ctx, s, editor, project, "delete", kind, name, "")
 }

@@ -11,6 +11,7 @@ import (
 )
 
 type stubEditor struct {
+	events     []core.AuditEvent
 	members    []core.Member
 	repos      []core.Repository
 	agents     []core.Agent
@@ -19,6 +20,12 @@ type stubEditor struct {
 	deleted    []string
 	err        error
 	memberName string
+}
+
+// Append records what the console writes, so a test can assert attribution.
+func (f *stubEditor) Append(_ context.Context, _ core.Session, _ string, e core.AuditEvent) error {
+	f.events = append(f.events, e)
+	return nil
 }
 
 func (f *stubEditor) CreateMember(_ context.Context, _ core.Session, _ string, m core.Member) (string, error) {
@@ -267,4 +274,70 @@ func TestOverviewAnswersWithOneCall(t *testing.T) {
 			t.Errorf("body lacks %s: %s", want, body)
 		}
 	}
+}
+
+// The agent page's contract: a GET of one agent, a PATCH of its own layers.
+func TestAgentSpecsRoundTrip(t *testing.T) {
+	stub := &stubAgentEditor{agent: core.AgentDetail{Name: "discuss", Specs: []core.SpecRef{}}}
+	a := &API{
+		Sessions: stubSessions{s: core.Session{Email: "mary@example.org"}, ok: true},
+		Specs:    stub,
+		Audit:    stub,
+	}
+
+	w := httptest.NewRecorder()
+	a.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/projects/billing/agents/discuss", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET: %d, want 200", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), `"name":"discuss"`) {
+		t.Fatalf("body: %s", w.Body.String())
+	}
+
+	w = httptest.NewRecorder()
+	// httptest.NewRequest sets Host to the target's, so the origin must match it
+	patch := httptest.NewRequest("PATCH", "https://console.example.org/api/projects/billing/agents/discuss/specs",
+		strings.NewReader(`{"specs":[{"layer":"framework","url":"ssh://git@forge/specs.git","path":"frameworks/nano"}]}`))
+	patch.Header.Set("Origin", "https://console.example.org")
+	a.Handler().ServeHTTP(w, patch)
+	if w.Code != http.StatusOK {
+		t.Fatalf("PATCH: %d, want 200: %s", w.Code, w.Body.String())
+	}
+	if len(stub.sent) != 1 || stub.sent[0].Layer != "framework" {
+		t.Fatalf("the store got %+v, wanted the whole list", stub.sent)
+	}
+
+	// a cross-origin PATCH is refused before the cluster sees it
+	stub.sent = nil
+	w = httptest.NewRecorder()
+	patch = httptest.NewRequest("PATCH", "/api/projects/billing/agents/discuss/specs",
+		strings.NewReader(`{"specs":[]}`))
+	patch.Header.Set("Origin", "https://evil.example.org")
+	a.Handler().ServeHTTP(w, patch)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin PATCH: %d, want 403", w.Code)
+	}
+	if stub.sent != nil {
+		t.Error("a cross-origin write reached the cluster")
+	}
+}
+
+type stubAgentEditor struct {
+	agent core.AgentDetail
+	sent  []core.SpecRef
+}
+
+func (s *stubAgentEditor) Append(_ context.Context, _ core.Session, _ string, e core.AuditEvent) error {
+	return nil
+}
+
+func (s *stubAgentEditor) GetAgent(_ context.Context, _ core.Session, _ string, _ string) (core.AgentDetail, error) {
+	return s.agent, nil
+}
+func (s *stubAgentEditor) SetAgentSpecs(_ context.Context, _ core.Session, _ string, _ string, specs []core.SpecRef) error {
+	s.sent = specs
+	return nil
+}
+func (s *stubAgentEditor) Events(_ context.Context, _ core.Session, _ string) (core.Audit, error) {
+	return core.Audit{Events: []core.AuditEvent{}}, nil
 }

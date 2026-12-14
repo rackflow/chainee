@@ -23,4 +23,7 @@ rules:
   # workspace secret; both are namespaced and both stay here
   - apiGroups: [""]
     resources: ["configmaps"]
-    verbs: ["get", "list", "watch"]
+    verbs: ["get", "list", "watch", "create", "patch"]
+  # the audit trail is one of these configmaps, and the write that must be
+  # attributable has to be able to write the record itself; a failed append fails
+  # the action it describes

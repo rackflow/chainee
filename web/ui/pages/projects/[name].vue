@@ -37,6 +37,9 @@ const empty = (rows: unknown[] | null | undefined) => !rows || rows.length === 0
 </script>
 
 <template>
+  <!-- the agent page is a child route of this one: it renders in the outlet below
+       and shows its own header; on the project route itself the outlet is empty
+       and the project content fills the page -->
   <div class="app-content-header">
     <div class="container-fluid">
       <div class="row">
@@ -52,8 +55,9 @@ const empty = (rows: unknown[] | null | undefined) => !rows || rows.length === 0
       </div>
     </div>
   </div>
-  <div class="app-content">
-    <div class="container-fluid">
+  <NuxtPage />
+  <div v-if="route.name === 'projects-name'" class="app-content">
+  <div class="container-fluid">
   <div class="row">
     <div class="col-12">
 

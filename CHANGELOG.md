@@ -7,6 +7,19 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- An agent may carry its own spec layers, after the template's: the order is the
+  precedence, so an agent specialises the behaviour it was built from. Editing them
+  re-resolves the specs and rolls the workload.
+- A project audit trail: append-only, per namespace, written as the person who made
+  the change. Console writes are recorded; agent-driven writes will join from
+  API-server audit logging when it lands. The trail is the contract, the storage is
+  temporary.
+- The agent page: what the agent is built from, its rule layers — template's marked
+  inherited, own editable — and the trail of changes to it.
+- Agents can be spec writers, not just subjects: a capability granting update on
+  agents is all the machinery it takes. The discuss agent is the intended first; a
+  spec-refiner agent is a template plus that capability.
+
 - Adds are modals: a create form is a focused task, so it gets the screen, not a strip
   inside a card. One `AppModal` built on the native `dialog`, for new projects, people,
   repositories, agents and budgets.

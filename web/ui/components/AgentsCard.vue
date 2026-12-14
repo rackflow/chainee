@@ -95,7 +95,7 @@ const sessionOf = (h: string) => {
         <tbody>
           <tr v-for="a in agents" :key="a.name">
             <td>
-              <div class="mono">{{ a.name }}</div>
+              <NuxtLink :to="`/projects/${project}/agents/${a.name}`" class="mono">{{ a.name }}</NuxtLink>
               <div class="small text-muted">{{ a.template }} · {{ a.harness }}<template v-if="sessionOf(a.harness)"> · {{ sessionOf(a.harness) }}</template></div>
               <ul v-if="templateSpecs(a.template)?.length" class="list-unstyled mb-0 small text-muted">
                 <li v-for="s in templateSpecs(a.template)" :key="s.layer + s.path">rules: {{ s.layer }}<template v-if="s.path"> · {{ s.path }}</template></li>

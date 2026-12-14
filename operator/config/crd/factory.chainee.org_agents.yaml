@@ -53,6 +53,33 @@ spec:
               replicas:
                 format: int32
                 type: integer
+              specs:
+                description: |-
+                  Specs are the agent's own rule layers, appended after the template's: a
+                  later layer wins, so an agent specialises its template. Empty means the
+                  template's behaviour alone. Written by a maintainer, or by an agent that
+                  holds a capability granting it — and every such change lands in the
+                  project's audit trail.
+                items:
+                  description: SpecSource is one layer of rules.
+                  properties:
+                    layer:
+                      type: string
+                    path:
+                      description: |-
+                        Path selects a subdirectory of the repository, so one specs repository can
+                        carry several behaviours: everybody gets the company layer from the root,
+                        and a tutor gets its own from tutor/.
+                      type: string
+                    ref:
+                      type: string
+                    url:
+                      type: string
+                  required:
+                  - layer
+                  - url
+                  type: object
+                type: array
               template:
                 type: string
             required:

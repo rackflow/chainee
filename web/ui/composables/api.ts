@@ -33,6 +33,14 @@ export type Attention = {
 export type Overview = { projects: ProjectSummary[] | null; attention: Attention[] | null }
 
 export type SpecRef = { layer: string; url: string; ref?: string; path?: string }
+export type AgentDetail = {
+  name: string; template: string; harness: string; phase: string
+  message?: string; revision?: string; specHash?: string; sshPort?: number
+  templateSpecs: SpecRef[]; specs: SpecRef[]
+}
+export type AuditEvent = {
+  at: string; who: string; action: string; kind: string; name: string; details?: string
+}
 export type CatalogEntry = { name: string; detail?: string; specs?: SpecRef[] }
 export type Catalog = { templates: CatalogEntry[] | null; harnesses: CatalogEntry[] | null }
 
@@ -110,6 +118,14 @@ export const useApi = () => ({
 
   addAgent: (project: string, body: { name: string; template: string; harness: string; capabilities: string[] }) =>
     call(`/api/projects/${p(project)}/agents`, { method: 'POST', body: JSON.stringify(body) }),
+  agent: (project: string, name: string) =>
+    call<AgentDetail>(`/api/projects/${p(project)}/agents/${p(name)}`),
+  setAgentSpecs: (project: string, name: string, specs: SpecRef[]) =>
+    call<AgentDetail>(`/api/projects/${p(project)}/agents/${p(name)}/specs`, {
+      method: 'PATCH', body: JSON.stringify({ specs }),
+    }),
+  audit: (project: string) =>
+    call<{ events: AuditEvent[] }>(`/api/projects/${p(project)}/audit`).then((r) => r.events ?? []),
 
   addBudget: (project: string, body: { name: string; amount?: number | null; policy: string }) =>
     call(`/api/projects/${p(project)}/budgets`, { method: 'POST', body: JSON.stringify(body) }),

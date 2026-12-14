@@ -81,7 +81,7 @@ spec:
       serviceAccountName: operator
       containers:
         - name: operator
-          image: ${REGISTRY_IP}:5000/chainee/operator:v0.9.3
+          image: ${REGISTRY_IP}:5000/chainee/operator:v0.9.4
           imagePullPolicy: Always
           env:
             - name: FACTORY_IMAGE

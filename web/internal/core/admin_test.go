@@ -11,7 +11,7 @@ import (
 func TestAddMemberRefusesAHandleThatIsNotAnEmail(t *testing.T) {
 	for _, handle := range []string{"", "mary", "@example.org", "mary@", "mary@localhost"} {
 		s := &fakeEditor{}
-		_, err := AddMember(context.Background(), Session{}, s, "billing", NewMember{Handle: handle, Role: "developer"})
+		_, err := AddMember(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewMember{Handle: handle, Role: "developer"})
 		if !errors.Is(err, ErrInvalid) {
 			t.Errorf("handle %q: error = %v, want ErrInvalid", handle, err)
 		}
@@ -23,7 +23,7 @@ func TestAddMemberRefusesAHandleThatIsNotAnEmail(t *testing.T) {
 
 func TestAddMemberRefusesAnUnknownRole(t *testing.T) {
 	s := &fakeEditor{}
-	_, err := AddMember(context.Background(), Session{}, s, "billing", NewMember{Handle: "a@b.co", Role: "owner"})
+	_, err := AddMember(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewMember{Handle: "a@b.co", Role: "owner"})
 	if !errors.Is(err, ErrInvalid) {
 		t.Errorf("error = %v, want ErrInvalid", err)
 	}
@@ -34,7 +34,7 @@ func TestAddMemberRefusesAnUnknownRole(t *testing.T) {
 
 func TestAddMemberNamesTheMemberAfterTheHandle(t *testing.T) {
 	s := &fakeEditor{}
-	m, err := AddMember(context.Background(), Session{}, s, "billing", NewMember{Handle: " Mary.Jane@Example.ORG ", Role: "maintainer"})
+	m, err := AddMember(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewMember{Handle: " Mary.Jane@Example.ORG ", Role: "maintainer"})
 	if err != nil {
 		t.Fatalf("AddMember: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestAddMemberNamesTheMemberAfterTheHandle(t *testing.T) {
 
 func TestAddMemberFindsANameThatIsTaken(t *testing.T) {
 	s := &fakeEditor{err: ErrExists}
-	if _, err := AddMember(context.Background(), Session{}, s, "billing", NewMember{Handle: "a@b.co", Role: "developer"}); !errors.Is(err, ErrExists) {
+	if _, err := AddMember(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewMember{Handle: "a@b.co", Role: "developer"}); !errors.Is(err, ErrExists) {
 		t.Errorf("error = %v, want ErrExists", err)
 	}
 }
@@ -65,7 +65,7 @@ func TestMemberNameIsDeduplicatedByTheStoreNotHere(t *testing.T) {
 	// two people can share a local part across domains; the store appends a suffix
 	// and the console reports the name it got back
 	s := &fakeEditor{named: "mary-jane-2"}
-	m, err := AddMember(context.Background(), Session{}, s, "billing", NewMember{Handle: "mary.jane@other.org", Role: "developer"})
+	m, err := AddMember(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewMember{Handle: "mary.jane@other.org", Role: "developer"})
 	if err != nil {
 		t.Fatalf("AddMember: %v", err)
 	}
@@ -76,7 +76,7 @@ func TestMemberNameIsDeduplicatedByTheStoreNotHere(t *testing.T) {
 
 func TestSetMemberRoleRefusesAnUnknownRole(t *testing.T) {
 	s := &fakeEditor{}
-	if err := SetMemberRole(context.Background(), Session{}, s, "billing", "mary", "boss"); !errors.Is(err, ErrInvalid) {
+	if err := SetMemberRole(context.Background(), Session{Email: "test@example.org"}, s, "billing", "mary", "boss"); !errors.Is(err, ErrInvalid) {
 		t.Errorf("error = %v, want ErrInvalid", err)
 	}
 	if s.writes != 0 {
@@ -86,7 +86,7 @@ func TestSetMemberRoleRefusesAnUnknownRole(t *testing.T) {
 
 func TestSetMemberRolePassesAKnownRoleOn(t *testing.T) {
 	s := &fakeEditor{}
-	if err := SetMemberRole(context.Background(), Session{}, s, "billing", "mary", "maintainer"); err != nil {
+	if err := SetMemberRole(context.Background(), Session{Email: "test@example.org"}, s, "billing", "mary", "maintainer"); err != nil {
 		t.Fatalf("SetMemberRole: %v", err)
 	}
 	if s.writes != 1 {
@@ -98,7 +98,7 @@ func TestSetMemberRolePassesAKnownRoleOn(t *testing.T) {
 
 func TestAddRepositoryRefusesACloneURLWhenOneIsGiven(t *testing.T) {
 	s := &fakeEditor{}
-	_, err := AddRepository(context.Background(), Session{}, s, "billing", NewRepository{Name: "api", Mode: "work", URL: "not a url"})
+	_, err := AddRepository(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewRepository{Name: "api", Mode: "work", URL: "not a url"})
 	if !errors.Is(err, ErrInvalid) {
 		t.Errorf("error = %v, want ErrInvalid", err)
 	}
@@ -109,7 +109,7 @@ func TestAddRepositoryRefusesACloneURLWhenOneIsGiven(t *testing.T) {
 
 func TestAddRepositoryAcceptsAnEmptyURLMeaningCreateItHere(t *testing.T) {
 	s := &fakeEditor{}
-	r, err := AddRepository(context.Background(), Session{}, s, "billing", NewRepository{Name: "api", Mode: "work"})
+	r, err := AddRepository(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewRepository{Name: "api", Mode: "work"})
 	if err != nil {
 		t.Fatalf("AddRepository: %v", err)
 	}
@@ -123,14 +123,14 @@ func TestAddRepositoryAcceptsAnEmptyURLMeaningCreateItHere(t *testing.T) {
 
 func TestAddRepositoryRefusesAnUnknownMode(t *testing.T) {
 	s := &fakeEditor{}
-	if _, err := AddRepository(context.Background(), Session{}, s, "billing", NewRepository{Name: "api", Mode: "readonly"}); !errors.Is(err, ErrInvalid) {
+	if _, err := AddRepository(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewRepository{Name: "api", Mode: "readonly"}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("error = %v, want ErrInvalid", err)
 	}
 }
 
 func TestAddRepositoryDefaultsToWork(t *testing.T) {
 	s := &fakeEditor{}
-	r, err := AddRepository(context.Background(), Session{}, s, "billing", NewRepository{Name: "api"})
+	r, err := AddRepository(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewRepository{Name: "api"})
 	if err != nil {
 		t.Fatalf("AddRepository: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestAddAgentNeedsABehaviourAndAnExecution(t *testing.T) {
 		{Name: "", Template: "code-worker", Harness: "standard"},
 	} {
 		s := &fakeEditor{}
-		if _, err := AddAgent(context.Background(), Session{}, s, "billing", in); !errors.Is(err, ErrInvalid) {
+		if _, err := AddAgent(context.Background(), Session{Email: "test@example.org"}, s, "billing", in); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%+v: error = %v, want ErrInvalid", in, err)
 		}
 		if s.writes != 0 {
@@ -159,7 +159,7 @@ func TestAddAgentNeedsABehaviourAndAnExecution(t *testing.T) {
 
 func TestAddAgentResolvesItsCapabilities(t *testing.T) {
 	s := &fakeEditor{}
-	a, err := AddAgent(context.Background(), Session{}, s, "billing", NewAgent{
+	a, err := AddAgent(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewAgent{
 		Name: "billing-lead", Template: "code-worker", Harness: "standard",
 		Capabilities: []string{" read-namespace ", "", "crud-repositories"},
 	})
@@ -176,7 +176,7 @@ func TestAddAgentResolvesItsCapabilities(t *testing.T) {
 func TestAddBudgetRefusesANegativeAmount(t *testing.T) {
 	s := &fakeEditor{}
 	amount := int64(-1)
-	if _, err := AddBudget(context.Background(), Session{}, s, "billing", NewBudget{Name: "weekly", Amount: &amount}); !errors.Is(err, ErrInvalid) {
+	if _, err := AddBudget(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewBudget{Name: "weekly", Amount: &amount}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("error = %v, want ErrInvalid", err)
 	}
 	if s.writes != 0 {
@@ -186,7 +186,7 @@ func TestAddBudgetRefusesANegativeAmount(t *testing.T) {
 
 func TestAddBudgetAcceptsNoAmountAsUnlimited(t *testing.T) {
 	s := &fakeEditor{}
-	b, err := AddBudget(context.Background(), Session{}, s, "billing", NewBudget{Name: "weekly"})
+	b, err := AddBudget(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewBudget{Name: "weekly"})
 	if err != nil {
 		t.Fatalf("AddBudget: %v", err)
 	}
@@ -200,7 +200,7 @@ func TestAddBudgetAcceptsNoAmountAsUnlimited(t *testing.T) {
 
 func TestAddBudgetRefusesAnUnknownPolicy(t *testing.T) {
 	s := &fakeEditor{}
-	if _, err := AddBudget(context.Background(), Session{}, s, "billing", NewBudget{Name: "weekly", Policy: "shout"}); !errors.Is(err, ErrInvalid) {
+	if _, err := AddBudget(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewBudget{Name: "weekly", Policy: "shout"}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("error = %v, want ErrInvalid", err)
 	}
 }
@@ -211,7 +211,7 @@ func TestAddBudgetKeepsZeroDistinctFromUnlimited(t *testing.T) {
 	// a project somebody meant to stop.
 	s := &fakeEditor{}
 	zero := int64(0)
-	b, err := AddBudget(context.Background(), Session{}, s, "billing", NewBudget{Name: "weekly", Amount: &zero, Policy: "block"})
+	b, err := AddBudget(context.Background(), Session{Email: "test@example.org"}, s, "billing", NewBudget{Name: "weekly", Amount: &zero, Policy: "block"})
 	if err != nil {
 		t.Fatalf("AddBudget: %v", err)
 	}
@@ -226,6 +226,17 @@ type fakeEditor struct {
 	writes int
 	err    error
 	named  string
+	events []AuditEvent
+}
+
+// Append is the audit writer the real store carries; the tests use it to assert
+// that a write that succeeded is also a write that was recorded.
+func (f *fakeEditor) Append(_ context.Context, _ Session, _ string, e AuditEvent) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.events = append(f.events, e)
+	return nil
 }
 
 func (f *fakeEditor) CreateMember(_ context.Context, _ Session, _ string, m Member) (string, error) {

@@ -25,6 +25,9 @@ type API struct {
 	Projects core.ProjectStore
 	Detail   core.ProjectReader
 	Editor   core.ProjectEditor
+	// Specs edits one agent's own rule layers, and Audit reads the trail.
+	Specs    core.SpecEditor
+	Audit    core.AuditReader
 	Catalog  func(ctx context.Context) (core.Catalog, error)
 	Discover func(ctx context.Context, s core.Session) (core.Discovery, error)
 	// Forget drops this person's cached discovery. A write changes what they are in,
@@ -251,7 +254,7 @@ func (a *API) projectPath(w http.ResponseWriter, r *http.Request) {
 	if len(parts) > 2 {
 		name = parts[2]
 	}
-	if len(parts) > 3 {
+	if len(parts) > 4 {
 		writeError(w, http.StatusNotFound, "no such path")
 		return
 	}
@@ -275,12 +278,49 @@ func (a *API) projectPath(w http.ResponseWriter, r *http.Request) {
 	case "repositories":
 		a.repositories(w, r, s, project, name)
 	case "agents":
+		if name != "" && (len(parts) == 3 || len(parts) == 4) {
+			if len(parts) == 4 && parts[3] == "specs" {
+				// a write, so the origin check applies before anything else
+				if !sameOrigin(r) {
+					writeError(w, http.StatusForbidden, "cross-origin write refused")
+					return
+				}
+				a.agentSpecs(w, r, s, project, name)
+				return
+			}
+			if r.Method == http.MethodGet {
+				a.agent(w, r, s, project, name)
+				return
+			}
+		}
 		a.agents(w, r, s, project, name)
 	case "budgets":
 		a.budgets(w, r, s, project, name)
+	case "audit":
+		a.audit(w, r, s, project)
 	default:
 		writeError(w, http.StatusNotFound, "no such thing to administer: "+kind)
 	}
+}
+
+// audit is the project's trail: who did what, as far as the platform records it
+// today. Sparse on purpose; see core.Audit.
+func (a *API) audit(w http.ResponseWriter, r *http.Request, s core.Session, project string) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeError(w, http.StatusMethodNotAllowed, "use GET")
+		return
+	}
+	if a.Audit == nil {
+		writeJSON(w, http.StatusOK, core.Audit{Events: []core.AuditEvent{}})
+		return
+	}
+	a2, err := core.ReadAudit(r.Context(), s, a.Audit, project)
+	if err != nil {
+		writeError(w, statusFor(err), err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, a2)
 }
 
 func (a *API) members(w http.ResponseWriter, r *http.Request, s core.Session, project, name string) {
@@ -363,6 +403,43 @@ func (a *API) agents(w http.ResponseWriter, r *http.Request, s core.Session, pro
 		w.Header().Set("Allow", "POST, DELETE")
 		writeError(w, http.StatusMethodNotAllowed, "use POST to add, DELETE to remove")
 	}
+}
+
+// agent is one agent's page: what it is made of, including its own rule layers.
+func (a *API) agent(w http.ResponseWriter, r *http.Request, s core.Session, project, name string) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		writeError(w, http.StatusMethodNotAllowed, "use GET")
+		return
+	}
+	detail, err := core.ReadAgent(r.Context(), s, a.Specs, project, name)
+	if err != nil {
+		writeError(w, statusFor(err), err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, detail)
+}
+
+// agentSpecs replaces the agent's own rule layers. The console sends the whole
+// list, in order: the order is the precedence.
+func (a *API) agentSpecs(w http.ResponseWriter, r *http.Request, s core.Session, project, name string) {
+	if r.Method != http.MethodPatch {
+		w.Header().Set("Allow", http.MethodPatch)
+		writeError(w, http.StatusMethodNotAllowed, "use PATCH to replace the layers")
+		return
+	}
+	var in struct {
+		Specs []core.SpecRef `json:"specs"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	detail, err := core.SetAgentSpecs(r.Context(), s, a.Specs, project, name, in.Specs)
+	if err != nil {
+		writeError(w, statusFor(err), err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, detail)
 }
 
 func (a *API) budgets(w http.ResponseWriter, r *http.Request, s core.Session, project, name string) {

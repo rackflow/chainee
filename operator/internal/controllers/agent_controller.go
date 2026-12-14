@@ -300,7 +300,7 @@ func (r *AgentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl
 	}
 
 	// specs
-	specHash, err := r.ensureSpecs(ctx, ctxNS, tpl)
+	specHash, err := r.ensureSpecs(ctx, ctxNS, tpl, agent.Spec.Specs)
 	if err != nil {
 		return r.failAgent(ctx, &agent, err)
 	}
@@ -500,9 +500,16 @@ func (r *AgentReconciler) cloneSource(ctx context.Context, src v1.SkillSource, d
 }
 
 // ensureSpecs materialises the resolved spec bundle and returns its hash.
-func (r *AgentReconciler) ensureSpecs(ctx context.Context, ns string, tpl v1.Template) (string, error) {
+//
+// The layers are the template's first, then the agent's own: a later layer wins,
+// so an agent specialises its template and the order is the precedence. The
+// template stays the company's word; the agent's layers are written by a
+// maintainer or by an agent holding a capability that grants it, and every write
+// is attributable — through the audit trail, not through this function.
+func (r *AgentReconciler) ensureSpecs(ctx context.Context, ns string, tpl v1.Template, own []v1.SpecSource) (string, error) {
 	var b strings.Builder
-	for _, src := range tpl.Spec.Specs {
+	layers := append(append([]v1.SpecSource{}, tpl.Spec.Specs...), own...)
+	for _, src := range layers {
 		dir, err := os.MkdirTemp("", "spec-*")
 		if err != nil {
 			return "", err
