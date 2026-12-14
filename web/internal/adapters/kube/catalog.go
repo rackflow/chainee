@@ -21,7 +21,8 @@ func (c *Client) Catalog(ctx context.Context) (core.Catalog, error) {
 				Name string `json:"name"`
 			} `json:"metadata"`
 			Spec struct {
-				Model string `json:"model"`
+				Model string         `json:"model"`
+				Specs []core.SpecRef `json:"specs"`
 			} `json:"spec"`
 		} `json:"items"`
 	}
@@ -29,7 +30,7 @@ func (c *Client) Catalog(ctx context.Context) (core.Catalog, error) {
 		return core.Catalog{}, err
 	}
 	for _, t := range templates.Items {
-		out.Templates = append(out.Templates, core.CatalogEntry{Name: t.Metadata.Name, Detail: t.Spec.Model})
+		out.Templates = append(out.Templates, core.CatalogEntry{Name: t.Metadata.Name, Detail: t.Spec.Model, Specs: t.Spec.Specs})
 	}
 
 	var harnesses struct {

@@ -22,6 +22,12 @@ const name = ref('')
 const template = ref('')
 const harness = ref('')
 const chosen = ref<string[]>([])
+const chosenTemplate = computed(() =>
+  (props.catalog?.templates ?? []).find((t) => t.name === template.value))
+// a template's rule layers, wherever the template is named: the row says what the
+// agent is made of, the modal says it before the thing exists
+const templateSpecs = (templateName: string) =>
+  (props.catalog?.templates ?? []).find((t) => t.name === templateName)?.specs
 
 watch(() => props.catalog, (c) => {
   // the first choice is a sensible default and saves a click; it is still a choice
@@ -91,6 +97,9 @@ const sessionOf = (h: string) => {
             <td>
               <div class="mono">{{ a.name }}</div>
               <div class="small text-muted">{{ a.template }} · {{ a.harness }}<template v-if="sessionOf(a.harness)"> · {{ sessionOf(a.harness) }}</template></div>
+              <ul v-if="templateSpecs(a.template)?.length" class="list-unstyled mb-0 small text-muted">
+                <li v-for="s in templateSpecs(a.template)" :key="s.layer + s.path">rules: {{ s.layer }}<template v-if="s.path"> · {{ s.path }}</template></li>
+              </ul>
             </td>
             <td class="text-nowrap">
               <span :class="`phase-${a.phase}`">{{ a.phase }}</span>
@@ -126,6 +135,17 @@ const sessionOf = (h: string) => {
             {{ h.name }}<template v-if="h.detail"> · {{ h.detail }}</template>
           </option>
         </select>
+      </div>
+      <div v-if="chosenTemplate?.specs?.length">
+        <div class="form-label small">Rules</div>
+        <ul class="list-unstyled mb-0 small">
+          <li v-for="s in chosenTemplate.specs" :key="s.layer + s.path" class="text-muted">
+            <span class="mono">{{ s.layer }}</span>
+            <span v-if="s.path"> · {{ s.path }}</span>
+            <span class="text-break"> — {{ s.url }}</span>
+            <span v-if="s.ref"> @ {{ s.ref }}</span>
+          </li>
+        </ul>
       </div>
       <div v-if="(capabilities ?? []).length">
         <div class="form-label small">Powers</div>

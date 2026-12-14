@@ -115,6 +115,18 @@ type Catalog struct {
 type CatalogEntry struct {
 	Name   string `json:"name"`
 	Detail string `json:"detail,omitempty"`
+	// Specs are the rule layers a template builds its behaviour from, in
+	// precedence order. Empty for a harness, whose entry is about execution.
+	Specs []SpecRef `json:"specs,omitempty"`
+}
+
+// SpecRef is one layer of rules, as the console shows it: where it comes from and
+// which slice of it, without pretending to have read the content.
+type SpecRef struct {
+	Layer string `json:"layer"`
+	URL   string `json:"url"`
+	Ref   string `json:"ref,omitempty"`
+	Path  string `json:"path,omitempty"`
 }
 
 // ProjectEditor is the cluster as this file needs it, every call made as the person.

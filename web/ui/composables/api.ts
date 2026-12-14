@@ -32,7 +32,8 @@ export type Attention = {
 }
 export type Overview = { projects: ProjectSummary[] | null; attention: Attention[] | null }
 
-export type CatalogEntry = { name: string; detail?: string }
+export type SpecRef = { layer: string; url: string; ref?: string; path?: string }
+export type CatalogEntry = { name: string; detail?: string; specs?: SpecRef[] }
 export type Catalog = { templates: CatalogEntry[] | null; harnesses: CatalogEntry[] | null }
 
 export type ProjectDetail = {
