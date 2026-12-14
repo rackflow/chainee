@@ -7,6 +7,9 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Dashboard chat: the attention table is gone; the agent selector in the chat card
+  header is `.text-bg-primary`; messages carry avatars — a bot icon for the agent,
+  initials for the person — in AdminLTE's `direct-chat-img` slot.
 - The dashboard draws a synthetic demo fleet by default: the real provider is
   unplugged behind one flag (`SYNTHETIC`), the fleet is shaped like the API's
   answer so the page logic is unchanged. Re-plugging is one line. Charts take the

@@ -68,6 +68,13 @@ const projects = computed(() => data.value?.projects ?? [])
 const attention = computed(() => data.value?.attention ?? [])
 const chats = computed(() => data.value?.chats ?? [])
 
+// the initials a person's name is shown by: "alban@albancrommer.com" -> "A"
+function initials(name: string): string {
+  const at = name.indexOf('@')
+  const local = at > 0 ? name.slice(0, at) : name
+  return (local[0] ?? '?').toUpperCase()
+}
+
 // the room chosen in the selector, and the discussion that goes with it. The
 // selector proposes a working agent first: talking to a room nobody answers is
 // not a conversation.
@@ -213,27 +220,6 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
         </p>
 
         <template v-else>
-          <!-- what needs a person: the exception list first, because that is why the
-               page was opened -->
-          <div v-if="attention.length" class="notice warn mb-3">
-            <table class="table table-sm align-middle mb-0">
-              <tbody>
-                <tr v-for="a in attention" :key="a.project + a.kind + a.name">
-                  <td class="text-nowrap" :class="`phase-${a.phase}`">{{ a.phase }}</td>
-                  <td class="text-nowrap">
-                    <span class="text-muted small">{{ a.kind }}</span>
-                    <span class="mono">{{ a.name }}</span>
-                  </td>
-                  <td class="small text-muted">{{ a.message }}</td>
-                  <td class="text-end"><NuxtLink :to="`/projects/${a.project}`">{{ a.project }}</NuxtLink></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p v-else class="text-muted">
-            Nothing needs attention across {{ projects.length }} project{{ projects.length === 1 ? '' : 's' }}.
-          </p>
-
           <!-- small boxes: the AdminLTE widget, totals only -->
           <div class="row">
             <div class="col-lg-3 col-6">
@@ -331,7 +317,7 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
                 <div class="card-header">
                   <h3 class="card-title">Chat with an agent</h3>
                   <div class="card-tools">
-                    <select v-model="selectedChat" class="form-select form-select-sm" aria-label="Choose an agent to talk to"
+                    <select v-model="selectedChat" class="form-select form-select-sm text-bg-primary" aria-label="Choose an agent to talk to"
                             v-if="chats.length">
                       <option v-for="c in chats" :key="c.project + c.room" :value="c.project + c.room">
                         {{ c.agents?.[0] ?? c.room }} · {{ c.project }}
@@ -350,6 +336,7 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
                         <span class="direct-chat-name float-start">{{ chat.agents?.[0] ?? 'the project' }}</span>
                         <span class="direct-chat-timestamp float-end">{{ chat.alias || chat.room }}</span>
                       </div>
+                      <span class="direct-chat-img bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center" aria-hidden="true" style="width: 40px; height: 40px"><i class="bi bi-robot"></i></span>
                       <div class="direct-chat-text">
                         Hello. I am {{ chat.agents?.[0] ?? chat.project }}, ready in {{ chat.project }}.
                         Ask me about the project, or open the room to keep talking.
@@ -359,6 +346,12 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
                       <div class="direct-chat-infos clearfix">
                         <span class="direct-chat-name" :class="m.from === 'you' ? 'float-end' : 'float-start'">{{ m.from }}</span>
                       </div>
+                      <span v-if="m.from === 'you'" class="direct-chat-img bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center" aria-hidden="true" style="width: 40px; height: 40px">
+                        {{ initials(m.from) }}
+                      </span>
+                      <span v-else class="direct-chat-img d-inline-flex align-items-center justify-content-center" aria-hidden="true" style="width: 40px; height: 40px">
+                        <i class="bi bi-robot"></i>
+                      </span>
                       <div class="direct-chat-text">{{ m.text }}</div>
                     </div>
                     <div class="direct-chat-msg end">
