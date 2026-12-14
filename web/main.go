@@ -227,6 +227,13 @@ func (p sessionPort) Current(r *http.Request) (core.Session, bool) {
 // ui serves the built front end from disk, and sends anyone without a session to the
 // splash first: the UI itself has no login of its own.
 func (s *server) ui(w http.ResponseWriter, r *http.Request) {
+	// Assets are served as files to everyone, session or not: the splash is built
+	// from the same bundle as the app, so a signed-out visitor must get the css and
+	// fonts it references, not the splash again.
+	if strings.Contains(path.Base(r.URL.Path), ".") {
+		http.FileServer(http.Dir(s.cfg.UIRoot)).ServeHTTP(w, r)
+		return
+	}
 	if s.current(r) == nil {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "private, no-store")
@@ -237,10 +244,6 @@ func (s *server) ui(w http.ResponseWriter, r *http.Request) {
 	// time, and a project created after the build is exactly that. Anything that is
 	// not a file and does not look like an asset is a route, so either the generated
 	// page or the app shell answers it.
-	if strings.Contains(path.Base(r.URL.Path), ".") {
-		http.FileServer(http.Dir(s.cfg.UIRoot)).ServeHTTP(w, r)
-		return
-	}
 	target := filepath.Join(s.cfg.UIRoot, filepath.Clean(r.URL.Path), "index.html")
 	if _, err := os.Stat(target); err != nil {
 		target = filepath.Join(s.cfg.UIRoot, "200.html")
