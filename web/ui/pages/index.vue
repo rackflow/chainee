@@ -18,6 +18,33 @@ const api = useApi()
 // at document load; the SPA renders after that, so re-init per mount.
 useAdminLTE()
 
+// ---- the synthetic data source ----------------------------------------------------
+// The real provider (api.overview) is unplugged: this page draws the demo fleet.
+// Everything below is a stand-in shaped exactly like the API's answer, so the
+// page logic is unchanged and re-plugging is one line. The numbers are the
+// platform's own shape — teams, projects, agents, rooms, budgets — at a scale
+// that shows the charts.
+const SYNTHETIC = true
+
+const demo: Overview = {
+  projects: [
+    { name: 'protonphoton', team: 'protonphoton', phase: 'Ready', members: 3, repositories: 5, agents: 4, budget: 12000 },
+    { name: 'alpha', team: 'alpha', phase: 'Ready', members: 2, repositories: 3, agents: 2, budget: 8000 },
+    { name: 'beta', team: 'beta', phase: 'Pending', members: 1, repositories: 2, agents: 1, budget: 5000 },
+    { name: 'gamma', team: 'gamma', phase: 'Error', members: 2, repositories: 1, agents: 1, budget: 3000 },
+  ],
+  attention: [
+    { project: 'beta', kind: 'budget', name: 'beta-monthly', phase: 'Pending', message: 'no gateway yet, nothing counts' },
+    { project: 'gamma', kind: 'agent', name: 'gamma-lead', phase: 'Error', message: 'template missing a spec repository' },
+  ],
+  chats: [
+    { project: 'protonphoton', room: 'protonphoton-general', alias: '#protonphoton-general:demo.chainee.org', roomId: '!demo-general', phase: 'Ready', agents: ['protonphoton-discuss'] },
+    { project: 'alpha', room: 'alpha-general', alias: '#alpha-general:demo.chainee.org', roomId: '!demo-alpha', phase: 'Ready', agents: ['alpha-tutor'] },
+    { project: 'beta', room: 'beta-general', alias: '#beta-general:demo.chainee.org', roomId: '!demo-beta', phase: 'Pending', agents: [] },
+    { project: 'gamma', room: 'gamma-general', alias: '#gamma-general:demo.chainee.org', roomId: '!demo-gamma', phase: 'Ready', agents: ['gamma-discuss'] },
+  ],
+}
+
 const data = ref<Overview | null>(null)
 const loading = ref(true)
 const loadError = ref('')
@@ -26,7 +53,8 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    data.value = await api.overview()
+    // re-plug the real data provider by flipping SYNTHETIC to false
+    data.value = SYNTHETIC ? demo : await api.overview()
   } catch (e) {
     loadError.value = (e as Error).message
   } finally {
@@ -121,6 +149,10 @@ const agentHistory = computed(() => {
   }
   return months
 })
+
+// the demo fleet, month by month: agents were added as the platform grew. With the
+// real provider unplugged this curve is the fleet the dashboard pretends to have.
+const DEMO_AGENTS_OVER_MONTHS = [0, 0, 1, 1, 2, 3, 4, 6, 8, 11, 14, 18]
 watch([agentsCanvas], () => {
   if (!agentsCanvas.value) return
   const months = agentHistory.value
@@ -131,10 +163,10 @@ watch([agentsCanvas], () => {
       labels: months.map((m) => m.label),
       datasets: [{
         label: 'agents',
-        // each month's value is the count of agents that existed by then: the
-        // current fleet is the last point; earlier points are zero until the
-        // platform keeps history, and that is shown rather than faked
-        data: months.map((_, i) => (i === months.length - 1 ? totals.value.agents : 0)),
+        // synthetic: the demo fleet's growth. Re-plugged, it becomes the real
+        // fleet — current at the last point, zero until history exists.
+        data: months.map((_, i) =>
+          SYNTHETIC ? (DEMO_AGENTS_OVER_MONTHS[i] ?? 0) : (i === months.length - 1 ? totals.value.agents : 0)),
         borderColor: '#599bd6',
         backgroundColor: 'rgba(89, 155, 214, 0.15)',
         fill: true,
