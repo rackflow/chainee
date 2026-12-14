@@ -31,37 +31,53 @@ type splashData struct {
 	Ended bool
 }
 
-// splash is the only page the server renders. Everything after sign-in is the front
-// end talking to /api, so there is exactly one template to keep, and it fits on a
-// screen.
+// splash is the only page the server renders, and it is AdminLTE's login page:
+// the card, the input groups with their icons, the button. Everything after
+// sign-in is the front end talking to /api, so there is exactly one template to
+// keep.
+//
+// The stylesheet and the icons come from the built front end's own bundle: the
+// entry css is the AdminLTE + Bootstrap + bootstrap-icons bundle the SPA is styled
+// with, and its hash is stable per build. A build that renames it changes both
+// the file and this template — the splash and the app are served from the same
+// directory, so there is one place to look.
 var splash = template.Must(template.New("splash").Parse(`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>chainee</title>
-<style>
-  :root { color-scheme: light dark; }
-  body { font: 16px/1.5 system-ui, -apple-system, sans-serif; margin: 0;
-         display: grid; place-items: center; min-height: 100vh; }
-  main { width: min(34rem, 90vw); text-align: center; }
-  h1 { font-size: 1.6rem; margin: 0 0 .4rem; letter-spacing: -.01em; }
-  p { color: #6b7280; margin: 0; }
-  a.button { display: inline-block; margin-top: 1.6rem; padding: .65rem 1.5rem;
-             border-radius: .45rem; background: #1f6feb; color: #fff;
-             text-decoration: none; font-weight: 500; }
-  a.button:hover { background: #1a5fd0; }
-  footer { margin-top: 2.5rem; font-size: .85rem; color: #9ca3af; }
-</style>
+<link rel="stylesheet" href="/_nuxt/entry.Cf_-RHtx.css">
 </head>
-<body>
-<main>
-  <h1>chainee</h1>
-  {{if .Ended}}<p>Your session ended. Sign in again to carry on.</p>
-  {{else}}<p>Sign in to see the platform as your own permissions allow.</p>{{end}}
-  <a class="button" href="/login">Sign in</a>
-  <footer>One identity for the platform, the forge and the chat.</footer>
+<body class="login-page bg-body-secondary">
+<main class="login-box">
+  <h1 class="login-logo">
+    <a href="/"><b>chain</b>ee</a>
+  </h1>
+  <!-- /.login-logo -->
+  <div class="card">
+    <div class="card-body login-card-body">
+      <p class="login-box-msg">
+        {{if .Ended}}Your session ended. Sign in again to carry on.
+        {{else}}Sign in to start your session{{end}}
+      </p>
+
+      <form action="/login" method="get">
+        <div class="d-grid gap-2">
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-box-arrow-in-right me-2"></i> Sign in
+          </button>
+        </div>
+      </form>
+
+      <p class="mb-0 text-center">
+        <span class="text-muted small">One identity for the platform, the forge and the chat.</span>
+      </p>
+    </div>
+    <!-- /.login-card-body -->
+  </div>
 </main>
+<!-- /.login-box -->
 </body>
 </html>
 `))

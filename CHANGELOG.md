@@ -7,6 +7,11 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The login page is AdminLTE's login page: the `login-page` body, the `login-box`
+  card, the logo, the primary button — styled with the front end's own bundle
+  (the entry CSS carries AdminLTE, Bootstrap and bootstrap-icons), so the splash
+  and the app share one stylesheet. The splash links to the built bundle by its
+  stable hash; sign-in still goes to the identity provider.
 - Templates page (`/templates`), the platform's menu shown instead of hidden
   behind the agent-creation modal: the catalogue's templates (name, model, their
   rule layers in precedence order) and harnesses (name, session, runtime). The
