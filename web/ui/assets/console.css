@@ -34,3 +34,48 @@
 .row-action {
   white-space: nowrap;
 }
+
+/* One modal for every add. Native <dialog>: focus trapping, Escape and the backdrop
+   come with the element. */
+.app-modal {
+  width: min(30rem, 92vw);
+  padding: 0;
+  border: 1px solid #d0d7de;
+  border-radius: .5rem;
+  color: inherit;
+  background: light-dark(#fff, #16181d);
+}
+.app-modal::backdrop {
+  background: rgba(0, 0, 0, .35);
+}
+.app-modal header {
+  padding: .9rem 1.1rem;
+  border-bottom: 1px solid #d0d7de;
+}
+.app-modal header h5 {
+  margin: 0;
+  font-size: 1rem;
+}
+.app-modal-body {
+  padding: 1.1rem;
+  display: grid;
+  gap: .85rem;
+}
+.app-modal footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: .5rem;
+  padding: .85rem 1.1rem;
+  border-top: 1px solid #d0d7de;
+}
+.app-modal .form-label {
+  margin-bottom: .2rem;
+}
+
+/* An item that is not built is a grey word, not a link and not a badge: it says where
+   the tool is going without pretending to be somewhere you can go. */
+.nav-link-unbuilt,
+.nav-link-unbuilt p {
+  color: #9aa1a9;
+  cursor: default;
+}

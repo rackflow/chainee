@@ -7,6 +7,15 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Adds are modals: a create form is a focused task, so it gets the screen, not a strip
+  inside a card. One `AppModal` built on the native `dialog`, for new projects, people,
+  repositories, agents and budgets.
+- The sidebar is the whole platform, in the order it was asked for: Dashboard, Budget,
+  Projects, Teams, Agents, Messages, Templates, Administration. What is not built is a
+  grey word, not a link and not a "soon" badge; Projects and Teams wait for a member,
+  Templates and Administration for `chainee-platform`.
+- The projects list is its own page, `/projects`; the dashboard keeps only what needs
+  attention.
 - Dashboard as the landing page: the person's projects in one table, and above it only
   what is not working — with the reason, taken from the object that failed. One call,
   `GET /api/overview`, because a page that needs a request per project is slow exactly

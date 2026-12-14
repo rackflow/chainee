@@ -29,6 +29,13 @@ watch(() => props.catalog, (c) => {
   if (c && !harness.value) harness.value = c.harnesses?.[0]?.name ?? ''
 }, { immediate: true })
 
+function open() {
+  name.value = ''
+  chosen.value = []
+  error.value = ''
+  adding.value = true
+}
+
 async function add() {
   busy.value = true
   error.value = ''
@@ -36,8 +43,6 @@ async function add() {
     await api.addAgent(props.project, {
       name: name.value, template: template.value, harness: harness.value, capabilities: chosen.value,
     })
-    name.value = ''
-    chosen.value = []
     adding.value = false
     emit('changed')
   } catch (e) {
@@ -73,50 +78,11 @@ const sessionOf = (h: string) => {
     <div class="card-header d-flex align-items-center">
       <h3 class="card-title mb-0">Agents</h3>
       <span class="badge text-bg-secondary ms-2">{{ agents?.length ?? 0 }}</span>
-      <button class="btn btn-sm btn-outline-primary ms-auto" :disabled="busy" @click="adding = !adding">
-        {{ adding ? 'Cancel' : 'Add' }}
-      </button>
-    </div>
-
-    <div v-if="adding" class="card-body border-bottom">
-      <form class="row g-2" @submit.prevent="add">
-        <div class="col-12">
-          <label class="form-label small mb-1" for="agent-name">Name</label>
-          <input id="agent-name" v-model="name" class="form-control form-control-sm" placeholder="billing-lead" required>
-        </div>
-        <div class="col-6">
-          <label class="form-label small mb-1" for="agent-template">Behaviour</label>
-          <select id="agent-template" v-model="template" class="form-select form-select-sm" required>
-            <option v-for="t in catalog?.templates ?? []" :key="t.name" :value="t.name">
-              {{ t.name }}<template v-if="t.detail"> · {{ t.detail }}</template>
-            </option>
-          </select>
-        </div>
-        <div class="col-6">
-          <label class="form-label small mb-1" for="agent-harness">Execution</label>
-          <select id="agent-harness" v-model="harness" class="form-select form-select-sm" required>
-            <option v-for="h in catalog?.harnesses ?? []" :key="h.name" :value="h.name">
-              {{ h.name }}<template v-if="h.detail"> · {{ h.detail }}</template>
-            </option>
-          </select>
-        </div>
-        <div v-if="(capabilities ?? []).length" class="col-12">
-          <div class="form-label small mb-1">Powers</div>
-          <div class="d-flex flex-wrap gap-3">
-            <label v-for="c in capabilities ?? []" :key="c.name" class="form-check small mb-0">
-              <input v-model="chosen" class="form-check-input" type="checkbox" :value="c.name">
-              <span class="form-check-label font-monospace">{{ c.name }}</span>
-            </label>
-          </div>
-        </div>
-        <div class="col-12">
-          <button class="btn btn-sm btn-primary" :disabled="busy || !name">Add agent</button>
-        </div>
-      </form>
+      <button class="btn btn-sm btn-outline-primary ms-auto" :disabled="busy" @click="open">Add</button>
     </div>
 
     <div class="card-body p-0">
-      <div v-if="error" class="notice error m-3">{{ error }}</div>
+      <div v-if="error && !adding" class="notice error m-3">{{ error }}</div>
       <p v-if="!agents || agents.length === 0" class="p-3 mb-0 text-muted">No agent yet.</p>
       <table v-else class="table table-sm mb-0 align-middle">
         <thead><tr><th>Agent</th><th>State</th><th /></tr></thead>
@@ -138,5 +104,39 @@ const sessionOf = (h: string) => {
         </tbody>
       </table>
     </div>
+
+    <AppModal :open="adding" title="Add an agent" submit="Add" :busy="busy"
+              @close="adding = false" @submitted="add">
+      <div>
+        <label class="form-label small" for="agent-name">Name</label>
+        <input id="agent-name" v-model="name" class="form-control form-control-sm" placeholder="billing-lead" autofocus required>
+      </div>
+      <div>
+        <label class="form-label small" for="agent-template">Behaviour</label>
+        <select id="agent-template" v-model="template" class="form-select form-select-sm" required>
+          <option v-for="t in catalog?.templates ?? []" :key="t.name" :value="t.name">
+            {{ t.name }}<template v-if="t.detail"> · {{ t.detail }}</template>
+          </option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label small" for="agent-harness">Execution</label>
+        <select id="agent-harness" v-model="harness" class="form-select form-select-sm" required>
+          <option v-for="h in catalog?.harnesses ?? []" :key="h.name" :value="h.name">
+            {{ h.name }}<template v-if="h.detail"> · {{ h.detail }}</template>
+          </option>
+        </select>
+      </div>
+      <div v-if="(capabilities ?? []).length">
+        <div class="form-label small">Powers</div>
+        <div class="d-flex flex-wrap gap-3">
+          <label v-for="c in capabilities ?? []" :key="c.name" class="form-check small mb-0">
+            <input v-model="chosen" class="form-check-input" type="checkbox" :value="c.name">
+            <span class="form-check-label mono">{{ c.name }}</span>
+          </label>
+        </div>
+      </div>
+      <div v-if="error" class="notice error small">{{ error }}</div>
+    </AppModal>
   </div>
 </template>

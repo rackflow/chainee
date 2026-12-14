@@ -16,12 +16,18 @@ const adding = ref(false)
 const handle = ref('')
 const role = ref('developer')
 
+function open() {
+  handle.value = ''
+  role.value = 'developer'
+  error.value = ''
+  adding.value = true
+}
+
 async function add() {
   busy.value = true
   error.value = ''
   try {
     await api.addMember(props.project, handle.value, role.value)
-    handle.value = ''
     adding.value = false
     emit('changed')
   } catch (e) {
@@ -68,33 +74,11 @@ async function remove(name: string) {
     <div class="card-header d-flex align-items-center">
       <h3 class="card-title mb-0">People</h3>
       <span class="badge text-bg-secondary ms-2">{{ members?.length ?? 0 }}</span>
-      <button class="btn btn-sm btn-outline-primary ms-auto" :disabled="busy" @click="adding = !adding">
-        {{ adding ? 'Cancel' : 'Add' }}
-      </button>
-    </div>
-
-    <div v-if="adding" class="card-body border-bottom">
-      <form class="row g-2" @submit.prevent="add">
-        <div class="col-12">
-          <label class="form-label small mb-1" for="member-handle">Directory address</label>
-          <input id="member-handle" v-model="handle" class="form-control form-control-sm" type="email"
-                 placeholder="mary.jane@example.org" required>
-        </div>
-        <div class="col-8">
-          <label class="form-label small mb-1" for="member-role">Role</label>
-          <select id="member-role" v-model="role" class="form-select form-select-sm">
-            <option value="developer">developer: may look</option>
-            <option value="maintainer">maintainer: may change</option>
-          </select>
-        </div>
-        <div class="col-4 d-flex align-items-end">
-          <button class="btn btn-sm btn-primary w-100" :disabled="busy">Add</button>
-        </div>
-      </form>
+      <button class="btn btn-sm btn-outline-primary ms-auto" :disabled="busy" @click="open">Add</button>
     </div>
 
     <div class="card-body p-0">
-      <div v-if="error" class="notice error m-3">{{ error }}</div>
+      <div v-if="error && !adding" class="notice error m-3">{{ error }}</div>
       <p v-if="!members || members.length === 0" class="p-3 mb-0 text-muted">Nobody yet.</p>
       <table v-else class="table table-sm mb-0 align-middle">
         <thead><tr><th>Person</th><th>Role</th><th>State</th><th /></tr></thead>
@@ -120,5 +104,23 @@ async function remove(name: string) {
         </tbody>
       </table>
     </div>
+
+    <AppModal :open="adding" title="Add a person" submit="Add" :busy="busy"
+              @close="adding = false" @submitted="add">
+      <div>
+        <label class="form-label small" for="member-handle">Directory address</label>
+        <input id="member-handle" v-model="handle" class="form-control form-control-sm" type="email"
+               placeholder="mary.jane@example.org" autofocus required>
+        <div class="form-text">A person is their directory address. They must already exist there.</div>
+      </div>
+      <div>
+        <label class="form-label small" for="member-role">Role</label>
+        <select id="member-role" v-model="role" class="form-select form-select-sm">
+          <option value="developer">developer: may look</option>
+          <option value="maintainer">maintainer: may change</option>
+        </select>
+      </div>
+      <div v-if="error" class="notice error small">{{ error }}</div>
+    </AppModal>
   </div>
 </template>

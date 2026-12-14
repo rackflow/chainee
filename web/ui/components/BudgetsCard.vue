@@ -25,6 +25,14 @@ function amountOf(): number | null {
   return Number(v)
 }
 
+function open() {
+  name.value = 'weekly'
+  amount.value = ''
+  policy.value = 'alert'
+  error.value = ''
+  adding.value = true
+}
+
 async function add() {
   busy.value = true
   error.value = ''
@@ -84,37 +92,11 @@ async function remove(budget: string) {
     <div class="card-header d-flex align-items-center">
       <h3 class="card-title mb-0">Budget</h3>
       <span class="badge text-bg-secondary ms-2">{{ budgets?.length ?? 0 }}</span>
-      <button class="btn btn-sm btn-outline-primary ms-auto" :disabled="busy" @click="adding = !adding">
-        {{ adding ? 'Cancel' : 'Add' }}
-      </button>
-    </div>
-
-    <div v-if="adding" class="card-body border-bottom">
-      <form class="row g-2" @submit.prevent="add">
-        <div class="col-12">
-          <label class="form-label small mb-1" for="budget-name">Name</label>
-          <input id="budget-name" v-model="name" class="form-control form-control-sm" required>
-        </div>
-        <div class="col-6">
-          <label class="form-label small mb-1" for="budget-amount">Tokens per week</label>
-          <input id="budget-amount" v-model="amount" class="form-control form-control-sm" type="number" min="0"
-                 placeholder="empty: no limit">
-        </div>
-        <div class="col-6">
-          <label class="form-label small mb-1" for="budget-policy">When spent</label>
-          <select id="budget-policy" v-model="policy" class="form-select form-select-sm">
-            <option value="alert">alert only</option>
-            <option value="block">block</option>
-          </select>
-        </div>
-        <div class="col-12">
-          <button class="btn btn-sm btn-primary" :disabled="busy">Declare</button>
-        </div>
-      </form>
+      <button class="btn btn-sm btn-outline-primary ms-auto" :disabled="busy" @click="open">Add</button>
     </div>
 
     <div class="card-body p-0">
-      <div v-if="error" class="notice error m-3">{{ error }}</div>
+      <div v-if="error && !adding" class="notice error m-3">{{ error }}</div>
       <p v-if="!budgets || budgets.length === 0" class="p-3 mb-0 text-muted">
         No budget: nothing limits this project.
       </p>
@@ -143,6 +125,27 @@ async function remove(budget: string) {
         </tbody>
       </table>
     </div>
+    <AppModal :open="adding" title="Declare a budget" submit="Declare" :busy="busy"
+              @close="adding = false" @submitted="add">
+      <div>
+        <label class="form-label small" for="budget-name">Name</label>
+        <input id="budget-name" v-model="name" class="form-control form-control-sm" autofocus required>
+      </div>
+      <div>
+        <label class="form-label small" for="budget-amount">Tokens per week</label>
+        <input id="budget-amount" v-model="amount" class="form-control form-control-sm" type="number" min="0"
+               placeholder="leave empty for no limit">
+      </div>
+      <div>
+        <label class="form-label small" for="budget-policy">When it is spent</label>
+        <select id="budget-policy" v-model="policy" class="form-select form-select-sm">
+          <option value="alert">alert only</option>
+          <option value="block">block</option>
+        </select>
+      </div>
+      <div v-if="error" class="notice error small">{{ error }}</div>
+    </AppModal>
+
     <div class="card-footer small text-muted">
       <template v-if="budgets && budgets.length">
         <span v-for="b in budgets" :key="b.name" class="d-block">{{ b.message }}</span>
