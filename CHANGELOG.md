@@ -7,6 +7,16 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A dashboard that answers "is anything wrong, and what do my projects add up to":
+  AdminLTE small boxes with real totals, Chart.js health doughnut and stacked bar of
+  what projects hold, and an AdminLTE Direct Chat card that opens the project's
+  Matrix room (room id, so any client resolves it). The overview API gained
+  `chats` — the rooms a person is invited to and which working chat agents answer
+  there — derived from reads it already made. `roomId` rides on the room row.
+- Chart.js and bootstrap-icons as front-end dependencies; AdminLTE's JS is
+  initialised per component mount so its widgets (card collapse, chat pane) find
+  elements the SPA renders after document load.
+
 - An agent may carry its own spec layers, after the template's: the order is the
   precedence, so an agent specialises the behaviour it was built from. Editing them
   re-resolves the specs and rolls the workload.

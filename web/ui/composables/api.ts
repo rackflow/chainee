@@ -30,7 +30,12 @@ export type ProjectSummary = {
 export type Attention = {
   project: string; kind: string; name: string; phase: string; message?: string
 }
-export type Overview = { projects: ProjectSummary[] | null; attention: Attention[] | null }
+export type Chat = {
+  project: string; room: string; alias?: string; roomId?: string; phase: string; agents?: string[]
+}
+export type Overview = {
+  projects: ProjectSummary[] | null; attention: Attention[] | null; chats?: Chat[] | null
+}
 
 export type SpecRef = { layer: string; url: string; ref?: string; path?: string }
 export type AgentDetail = {

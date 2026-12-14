@@ -240,6 +240,7 @@ func (c *Client) Get(ctx context.Context, s core.Session, name string) (core.Pro
 				detail.Rooms = append(detail.Rooms, core.RoomRow{
 					Name:    str(i, "metadata", "name"),
 					Alias:   str(i, "status", "alias"),
+					RoomID:  str(i, "status", "roomId"),
 					Phase:   str(i, "status", "phase"),
 					Invited: len(list(i, "status", "invited")),
 				})

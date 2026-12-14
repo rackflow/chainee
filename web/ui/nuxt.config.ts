@@ -9,6 +9,7 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   css: [
     'bootstrap/dist/css/bootstrap.min.css',
+    'bootstrap-icons/font/bootstrap-icons.min.css',
     'admin-lte/dist/css/adminlte.min.css',
     '~/assets/console.css',
   ],

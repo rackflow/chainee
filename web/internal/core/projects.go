@@ -153,6 +153,7 @@ type AgentRow struct {
 type RoomRow struct {
 	Name    string `json:"name"`
 	Alias   string `json:"alias,omitempty"`
+	RoomID  string `json:"roomId,omitempty"`
 	Phase   string `json:"phase"`
 	Invited int    `json:"invited"`
 }

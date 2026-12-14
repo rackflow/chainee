@@ -149,3 +149,37 @@ func TestReadOverviewSurvivesOneUnreadableProject(t *testing.T) {
 		}
 	}
 }
+
+func TestChatsComeFromRoomsAndChatAgents(t *testing.T) {
+	o := BuildOverview([]ProjectDetail{{
+		Project: Project{Name: "billing", Phase: "Ready"},
+		Rooms:   []RoomRow{{Name: "billing-general", Alias: "#billing-general:x", RoomID: "!abc:x", Phase: "Ready"}},
+		Agents: []AgentRow{
+			{Name: "discuss", Harness: "chat", Phase: "Ready"},
+			{Name: "lead", Harness: "standard", Phase: "Ready"},
+			{Name: "slow", Harness: "chat", Phase: "Pending"},
+		},
+	}})
+	if len(o.Chats) != 1 {
+		t.Fatalf("chats = %+v, want the one room", o.Chats)
+	}
+	chat := o.Chats[0]
+	if chat.Room != "billing-general" || chat.Alias != "#billing-general:x" || chat.RoomID != "!abc:x" {
+		t.Errorf("chat = %+v, want the room's identity", chat)
+	}
+	// only a working chat agent is offered as someone to talk to
+	if len(chat.Agents) != 1 || chat.Agents[0] != "discuss" {
+		t.Errorf("agents = %+v, want only the Ready chat agent", chat.Agents)
+	}
+}
+
+func TestShellAgentStaysOutOfTheProjectChat(t *testing.T) {
+	o := BuildOverview([]ProjectDetail{{
+		Project: Project{Name: "billing", Phase: "Ready"},
+		Rooms:   []RoomRow{{Name: "billing-general", Phase: "Ready"}},
+		Agents:  []AgentRow{{Name: "lead", Harness: "standard", Phase: "Ready"}},
+	}})
+	if len(o.Chats) != 1 || len(o.Chats[0].Agents) != 0 {
+		t.Errorf("chats = %+v, want a room with nobody to address", o.Chats)
+	}
+}

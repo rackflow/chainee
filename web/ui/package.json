@@ -10,6 +10,8 @@
   "dependencies": {
     "admin-lte": "^4.0.0",
     "bootstrap": "^5.3.3",
+    "bootstrap-icons": "^1.13.2",
+    "chart.js": "^4.6.3",
     "nuxt": "^4.0.0"
   }
 }

@@ -14,6 +14,20 @@ import (
 type Overview struct {
 	Projects  []ProjectSummary `json:"projects"`
 	Attention []Attention      `json:"attention"`
+	// Chats are the conversations this person can join: one per project room, with
+	// the agent that answers when addressed. It is what "talk to the project"
+	// resolves to without a second read.
+	Chats []Chat `json:"chats"`
+}
+
+// Chat is one project room the person is invited to, and who is listening.
+type Chat struct {
+	Project string   `json:"project"`
+	Room    string   `json:"room"`
+	Alias   string   `json:"alias,omitempty"`
+	RoomID  string   `json:"roomId,omitempty"`
+	Phase   string   `json:"phase"`
+	Agents  []string `json:"agents,omitempty"`
 }
 
 // ProjectSummary is one project in a line: what it holds and whether it works.
@@ -98,6 +112,18 @@ func BuildOverview(details []ProjectDetail) Overview {
 					Project: d.Project.Name, Kind: "budget", Name: b.Name,
 					Phase: b.Phase, Message: b.Message})
 			}
+		}
+		for _, room := range d.Rooms {
+			chat := Chat{Project: d.Project.Name, Room: room.Name,
+				Alias: room.Alias, RoomID: room.RoomID, Phase: room.Phase}
+			// who in this project would answer here: a chat agent joins the project's
+			// rooms; a shell agent keeps to its own
+			for _, a := range d.Agents {
+				if a.Harness == "chat" && a.Phase == "Ready" {
+					chat.Agents = append(chat.Agents, a.Name)
+				}
+			}
+			out.Chats = append(out.Chats, chat)
 		}
 	}
 
