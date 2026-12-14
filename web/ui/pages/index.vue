@@ -116,11 +116,13 @@ watch([projects, budgetCanvas], () => {
       labels: teams,
       datasets: [{
         data: amounts,
-        backgroundColor: ['#599bd6', '#8fbf8f', '#f1b25b', '#c2a3d6', '#e35d6a'],
+        backgroundColor: ['#3b8ddb', '#20c997', '#f39c12', '#e74c3c', '#6f42c1', '#fd7e14'],
         borderWidth: 0,
       }],
     },
     options: {
+      responsive: true,
+      maintainAspectRatio: false,
       plugins: {
         legend: { position: 'bottom', labels: { boxWidth: 12 } },
         tooltip: {
@@ -167,14 +169,17 @@ watch([agentsCanvas], () => {
         // fleet — current at the last point, zero until history exists.
         data: months.map((_, i) =>
           SYNTHETIC ? (DEMO_AGENTS_OVER_MONTHS[i] ?? 0) : (i === months.length - 1 ? totals.value.agents : 0)),
-        borderColor: '#599bd6',
-        backgroundColor: 'rgba(89, 155, 214, 0.15)',
+        borderColor: '#3b8ddb',
+        backgroundColor: 'rgba(59, 141, 219, 0.15)',
         fill: true,
         tension: 0.3,
         pointRadius: 3,
+        pointBackgroundColor: '#3b8ddb',
       }],
     },
     options: {
+      responsive: true,
+      maintainAspectRatio: false,
       scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
       plugins: { legend: { display: false } },
     },
@@ -188,7 +193,7 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
   <div class="app-content-header">
     <div class="container-fluid">
       <div class="row align-items-center">
-        <div class="col-sm-6"><h3 class="mb-0">Overview</h3></div>
+        <div class="col-sm-6"></div>
         <div class="col-sm-6 text-end">
           <button class="btn btn-sm btn-outline-secondary" :disabled="loading" @click="load">Refresh</button>
         </div>
@@ -270,35 +275,49 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
           </div>
 
           <div class="row g-3 mt-0">
-            <div class="col-lg-4">
+            <div class="col-12 col-lg-6">
+              <!--begin::Card-->
               <div class="card h-100">
                 <div class="card-header">
                   <h3 class="card-title">Budget</h3>
                   <div class="card-tools">
                     <button type="button" class="btn btn-tool" data-lte-toggle="card-collapse" aria-label="Collapse card">
-                      <i class="bi bi-dash-lg"></i>
+                      <i data-lte-icon="expand" class="bi bi-plus-lg"></i>
+                      <i data-lte-icon="collapse" class="bi bi-dash-lg"></i>
                     </button>
                   </div>
                 </div>
+                <!-- /.card-header -->
                 <div class="card-body">
-                  <div class="position-relative" style="height: 260px"><canvas ref="budgetCanvas" /></div>
+                  <div class="position-relative" style="height: 350px">
+                    <canvas ref="budgetCanvas" role="img" aria-label="Donut chart of budgets by team" />
+                  </div>
                 </div>
+                <!-- /.card-body -->
               </div>
+              <!--end::Card-->
             </div>
-            <div class="col-lg-8">
+            <div class="col-12 col-lg-6">
+              <!--begin::Card-->
               <div class="card h-100">
                 <div class="card-header">
                   <h3 class="card-title">Number of agents</h3>
                   <div class="card-tools">
                     <button type="button" class="btn btn-tool" data-lte-toggle="card-collapse" aria-label="Collapse card">
-                      <i class="bi bi-dash-lg"></i>
+                      <i data-lte-icon="expand" class="bi bi-plus-lg"></i>
+                      <i data-lte-icon="collapse" class="bi bi-dash-lg"></i>
                     </button>
                   </div>
                 </div>
+                <!-- /.card-header -->
                 <div class="card-body">
-                  <div class="position-relative" style="height: 260px"><canvas ref="agentsCanvas" /></div>
+                  <div class="position-relative" style="height: 350px">
+                    <canvas ref="agentsCanvas" role="img" aria-label="Line chart of number of agents over the last twelve months" />
+                  </div>
                 </div>
+                <!-- /.card-body -->
               </div>
+              <!--end::Card-->
             </div>
           </div>
 

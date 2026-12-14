@@ -9,7 +9,9 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 - The dashboard draws a synthetic demo fleet by default: the real provider is
   unplugged behind one flag (`SYNTHETIC`), the fleet is shaped like the API's
-  answer so the page logic is unchanged. Re-plugging is one line.
+  answer so the page logic is unchanged. Re-plugging is one line. Charts take the
+  full width of their card (AdminLTE demo grid `col-12 col-lg-6`, card-tools with
+  the collapse icons, responsive Chart.js), and the palette is the demo's.
 - A dashboard that answers "is anything wrong, and what do my projects add up to":
   AdminLTE small boxes with real totals, a Budget donut per team (declared amounts),
   a Number of agents line over the last twelve months, and an AdminLTE Direct Chat
