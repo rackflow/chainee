@@ -116,6 +116,9 @@ type Catalog struct {
 type CatalogEntry struct {
 	Name   string `json:"name"`
 	Detail string `json:"detail,omitempty"`
+	// Model is the model a template hands its runtime, where it declares one.
+	// Empty for a harness, whose entry is about execution.
+	Model string `json:"model,omitempty"`
 	// Specs are the rule layers a template builds its behaviour from, in
 	// precedence order. Empty for a harness, whose entry is about execution.
 	Specs []SpecRef `json:"specs,omitempty"`

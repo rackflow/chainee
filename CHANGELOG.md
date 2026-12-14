@@ -5,6 +5,14 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Added
+
+- Templates page (`/templates`), the platform's menu shown instead of hidden
+  behind the agent-creation modal: the catalogue's templates (name, model, their
+  rule layers in precedence order) and harnesses (name, session, runtime). The
+  catalogue entries now carry the model explicitly (`CatalogEntry.model`), which
+  the kube adapter fills from the template spec.
+
 ### Removed
 
 - No footer anywhere. The app shell's footer ("chainee"), the audit page's

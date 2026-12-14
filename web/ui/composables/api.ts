@@ -53,7 +53,7 @@ export type AuditEvent = {
   at: string; who: string; action: string; kind: string; name: string; details?: string
 }
 export type AuditEntry = { project: string; event: AuditEvent }
-export type CatalogEntry = { name: string; detail?: string; specs?: SpecRef[] }
+export type CatalogEntry = { name: string; detail?: string; model?: string; specs?: SpecRef[] }
 export type Catalog = { templates: CatalogEntry[] | null; harnesses: CatalogEntry[] | null }
 
 export type ProjectDetail = {
