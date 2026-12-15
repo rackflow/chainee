@@ -71,9 +71,9 @@ const chats = computed(() => data.value?.chats ?? [])
 // the synthetic fleet's costs, per period. Amounts like the platform's own: a week
 // is a run of the fleet, a month its declared budget, a year the sum of both.
 const spend = [
-  { period: 'Week', cost: '2 341.57$', icon: 'bi bi-calendar-week text-bg-primary' },
-  { period: 'Month', cost: '9 873.24$', icon: 'bi bi-calendar-month text-bg-info' },
-  { period: 'Year', cost: '118 478.92$', icon: 'bi bi-calendar3 text-bg-success' },
+  { period: 'Week', cost: '2 341.57$', icon: 'bi bi-calendar-week text-bg-primary', delta: '+23%' },
+  { period: 'Month', cost: '9 873.24$', icon: 'bi bi-calendar-month text-bg-info', delta: '+11%' },
+  { period: 'Year', cost: '118 478.92$', icon: 'bi bi-calendar3 text-bg-success', delta: '+7%' },
 ]
 
 // the initials a person's name is shown by: "alban@albancrommer.com" -> "A"
@@ -375,6 +375,20 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
             </div>
 
             <div class="col-lg-6">
+              <!--begin::KPI-->
+              <div class="info-box mb-3 text-bg-danger">
+                <span class="info-box-icon">
+                  <i class="bi bi-cloud-download"></i>
+                </span>
+
+                <div class="info-box-content">
+                  <span class="info-box-text">KPI: Average $ per commit</span>
+                  <span class="info-box-number">412.60$</span>
+                </div>
+                <!-- /.info-box-content -->
+              </div>
+              <!--end::KPI-->
+
               <!--begin::Card-->
               <div class="card mb-0">
                 <div class="card-header">
@@ -398,7 +412,10 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
                     <tbody>
                       <tr class="align-middle" v-for="row in spend" :key="row.period">
                         <td><i :class="row.icon" aria-hidden="true"></i> {{ row.period }}</td>
-                        <td class="text-end fw-semibold">{{ row.cost }}</td>
+                        <td class="text-center">
+                          <span class="badge text-bg-success me-1"><i class="bi bi-arrow-up-right"></i> {{ row.delta }}</span>
+                          <span class="fw-semibold">{{ row.cost }}</span>
+                        </td>
                       </tr>
                     </tbody>
                   </table>

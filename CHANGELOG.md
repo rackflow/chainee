@@ -63,7 +63,13 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
   linking to its own page; sidebar entries built.
 - Dashboard chat card is half width like its neighbour; "Spend" is renamed
   "Global Spend" and each row carries a calendar icon in the AdminLTE palette,
-  the cost right-aligned bold.
+  the cost centred and bold. Above it, a KPI info-box ("KPI: Average $ per
+  commit") in the AdminLTE `info-box` markup, `text-bg-danger`. Each cost line
+  carries a +23% / +11% / +7% indicator with a raising arrow.
+- Projects page follows the AdminLTE projects demo: summary cards (Projects /
+  Ready / Pending / Agents), a toolbar card with search, status filter and
+  "New project", and a table with per-project progress bars, status badges and
+  action buttons.
 - The dashboard draws a synthetic demo fleet by default: the real provider is
   unplugged behind one flag (`SYNTHETIC`), the fleet is shaped like the API's
   answer so the page logic is unchanged. Re-plugging is one line. Charts take the
