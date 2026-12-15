@@ -61,6 +61,9 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
   clicking a team opens its **Users** — directory handle, role, project, whether
   they have signed in. Agents page (`/agents`): the whole fleet cross-project, every agent
   linking to its own page; sidebar entries built.
+- Dashboard chat card is half width like its neighbour; "Spend" is renamed
+  "Global Spend" and each row carries a calendar icon in the AdminLTE palette,
+  the cost right-aligned bold.
 - The dashboard draws a synthetic demo fleet by default: the real provider is
   unplugged behind one flag (`SYNTHETIC`), the fleet is shaped like the API's
   answer so the page logic is unchanged. Re-plugging is one line. Charts take the

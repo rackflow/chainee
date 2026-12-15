@@ -71,9 +71,9 @@ const chats = computed(() => data.value?.chats ?? [])
 // the synthetic fleet's costs, per period. Amounts like the platform's own: a week
 // is a run of the fleet, a month its declared budget, a year the sum of both.
 const spend = [
-  { period: 'Week', cost: '2 341.57$' },
-  { period: 'Month', cost: '9 873.24$' },
-  { period: 'Year', cost: '118 478.92$' },
+  { period: 'Week', cost: '2 341.57$', icon: 'bi bi-calendar-week text-bg-primary' },
+  { period: 'Month', cost: '9 873.24$', icon: 'bi bi-calendar-month text-bg-info' },
+  { period: 'Year', cost: '118 478.92$', icon: 'bi bi-calendar3 text-bg-success' },
 ]
 
 // the initials a person's name is shown by: "alban@albancrommer.com" -> "A"
@@ -320,7 +320,7 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
                  agent to talk to; the discussion is the conversation the two of you
                  would have in that room. Sending to the room is a next step: the
                  console talks to the API server, and the room lives on Matrix. -->
-            <div class="col-lg-7">
+            <div class="col-lg-6">
               <div class="card direct-chat direct-chat-primary mb-0">
                 <div class="card-header">
                   <h3 class="card-title">Chat with an agent</h3>
@@ -374,11 +374,17 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
               </div>
             </div>
 
-            <div class="col-lg-5">
+            <div class="col-lg-6">
               <!--begin::Card-->
               <div class="card mb-0">
                 <div class="card-header">
-                  <h3 class="card-title">Spend</h3>
+                  <h3 class="card-title">Global Spend</h3>
+                  <div class="card-tools">
+                    <button type="button" class="btn btn-tool" data-lte-toggle="card-collapse" aria-label="Collapse card">
+                      <i data-lte-icon="expand" class="bi bi-plus-lg"></i>
+                      <i data-lte-icon="collapse" class="bi bi-dash-lg"></i>
+                    </button>
+                  </div>
                 </div>
                 <!-- /.card-header -->
                 <div class="card-body p-0">
@@ -391,8 +397,8 @@ onUnmounted(() => { budgetChart?.destroy(); agentsChart?.destroy() })
                     </thead>
                     <tbody>
                       <tr class="align-middle" v-for="row in spend" :key="row.period">
-                        <td>{{ row.period }}</td>
-                        <td>{{ row.cost }}</td>
+                        <td><i :class="row.icon" aria-hidden="true"></i> {{ row.period }}</td>
+                        <td class="text-end fw-semibold">{{ row.cost }}</td>
                       </tr>
                     </tbody>
                   </table>
