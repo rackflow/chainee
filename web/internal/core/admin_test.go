@@ -291,3 +291,25 @@ func TestBuildAdministrationWithNoMembersIsEmpty(t *testing.T) {
 		t.Errorf("administration = %+v, want empty", a)
 	}
 }
+
+func (f *fakeEditor) SetBudgetFull(ctx context.Context, s Session, project, name string, amount *int64, policy, unit string, weekly, monthly, yearly *float64) error {
+	return nil
+}
+
+func TestSetBudgetFullValidatesAndRecords(t *testing.T) {
+	e := &fakeEditor{}
+	if err := SetBudgetFull(context.Background(), Session{Email: "mary@x"}, e, "billing", "monthly",
+		ptr(1000), "alert", "tokens", nil, nil, nil); err != nil {
+		t.Fatalf("SetBudgetFull = %v", err)
+	}
+	// a bad policy is refused
+	if err := SetBudgetFull(context.Background(), Session{Email: "mary@x"}, e, "billing", "monthly",
+		ptr(1000), "shout", "", nil, nil, nil); err == nil {
+		t.Error("SetBudgetFull = nil error, want the policy refused")
+	}
+	// a bad unit is refused
+	if err := SetBudgetFull(context.Background(), Session{Email: "mary@x"}, e, "billing", "monthly",
+		ptr(1000), "alert", "euro", nil, nil, nil); err == nil {
+		t.Error("SetBudgetFull = nil error, want the unit refused")
+	}
+}

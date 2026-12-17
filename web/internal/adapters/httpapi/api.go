@@ -597,13 +597,18 @@ func (a *API) budgets(w http.ResponseWriter, r *http.Request, s core.Session, pr
 
 	case r.Method == http.MethodPatch && name != "":
 		var in struct {
-			Amount *int64 `json:"amount"`
-			Policy string `json:"policy"`
+			Amount  *int64   `json:"amount"`
+			Policy  string   `json:"policy"`
+			Unit    string   `json:"unit"`
+			Weekly  *float64 `json:"weekly"`
+			Monthly *float64 `json:"monthly"`
+			Yearly  *float64 `json:"yearly"`
 		}
 		if !decode(w, r, &in) {
 			return
 		}
-		if err := core.SetBudget(r.Context(), s, a.Editor, project, name, in.Amount, in.Policy); err != nil {
+		if err := core.SetBudgetFull(r.Context(), s, a.Editor, project, name,
+			in.Amount, in.Policy, in.Unit, in.Weekly, in.Monthly, in.Yearly); err != nil {
 			writeError(w, statusFor(err), err.Error())
 			return
 		}

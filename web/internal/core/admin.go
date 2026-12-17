@@ -159,6 +159,7 @@ type ProjectEditor interface {
 	CreateAgent(ctx context.Context, s Session, project string, a Agent) error
 	CreateBudget(ctx context.Context, s Session, project string, b Budget) error
 	SetBudget(ctx context.Context, s Session, project, name string, amount *int64, policy string) error
+	SetBudgetFull(ctx context.Context, s Session, project, name string, amount *int64, policy, unit string, weekly, monthly, yearly *float64) error
 	// DeleteObject removes one object of one kind in the project's namespace.
 	DeleteObject(ctx context.Context, s Session, project, kind, name string) error
 }
@@ -353,6 +354,41 @@ func AddBudget(ctx context.Context, s Session, editor ProjectEditor, project str
 		return Budget{}, err
 	}
 	return b, nil
+}
+
+// SetBudgetFull replaces the amount, the policy and the money fields of an existing
+// budget. The money fields are per-period dollar declarations; absent means the
+// project declared none for that period.
+func SetBudgetFull(ctx context.Context, s Session, editor ProjectEditor, project, name string,
+	amount *int64, policy, unit string, weekly, monthly, yearly *float64) error {
+	name, policy = strings.TrimSpace(name), strings.TrimSpace(policy)
+	if name == "" {
+		return fmt.Errorf("%w: a budget name is required", ErrInvalid)
+	}
+	if policy != PolicyAlert && policy != PolicyBlock {
+		return fmt.Errorf("%w: policy %q must be %s or %s", ErrInvalid, policy, PolicyAlert, PolicyBlock)
+	}
+	if amount != nil && *amount < 0 {
+		return fmt.Errorf("%w: a budget cannot spend less than nothing", ErrInvalid)
+	}
+	if unit != "" && unit != "tokens" && unit != "dollars" {
+		return fmt.Errorf("%w: unit %q must be tokens or dollars", ErrInvalid, unit)
+	}
+	if err := editor.SetBudgetFull(ctx, s, project, name, amount, policy, unit, weekly, monthly, yearly); err != nil {
+		return err
+	}
+	shown := "no limit"
+	if amount != nil {
+		u := unit
+		if u == "" {
+			u = "tokens"
+		}
+		shown = strconv.FormatInt(*amount, 10) + " " + u + " a week"
+	}
+	if err := Record(ctx, s, editor, project, "update", "budget", name, shown+", "+policy); err != nil {
+		return err
+	}
+	return nil
 }
 
 // SetBudget replaces the amount and the policy of an existing budget.

@@ -341,3 +341,7 @@ func (s *stubAgentEditor) SetAgentSpecs(_ context.Context, _ core.Session, _ str
 func (s *stubAgentEditor) Events(_ context.Context, _ core.Session, _ string) (core.Audit, error) {
 	return core.Audit{Events: []core.AuditEvent{}}, nil
 }
+
+func (f *stubEditor) SetBudgetFull(ctx context.Context, s core.Session, project, name string, amount *int64, policy, unit string, weekly, monthly, yearly *float64) error {
+	return nil
+}

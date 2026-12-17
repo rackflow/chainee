@@ -155,9 +155,15 @@ export const useApi = () => ({
   allAudit: () =>
     call<{ events: AuditEntry[] }>('/api/audit').then((r) => r.events ?? []),
 
-  addBudget: (project: string, body: { name: string; amount?: number | null; policy: string }) =>
+  addBudget: (project: string, body: {
+    name: string; amount?: number | null; policy: string
+    unit?: string; weekly?: number | null; monthly?: number | null; yearly?: number | null
+  }) =>
     call(`/api/projects/${p(project)}/budgets`, { method: 'POST', body: JSON.stringify(body) }),
-  setBudget: (project: string, name: string, body: { amount: number | null; policy: string }) =>
+  setBudget: (project: string, name: string, body: {
+    amount: number | null; policy: string
+    unit?: string; weekly?: number | null; monthly?: number | null; yearly?: number | null
+  }) =>
     call(`/api/projects/${p(project)}/budgets/${p(name)}`, { method: 'PATCH', body: JSON.stringify(body) }),
 
   // one call for the four kinds: the path says which, and the core decides what may

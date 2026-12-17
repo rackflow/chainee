@@ -13,7 +13,10 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
   zero. Consumption waits for a gateway to count, and the column says so.
 - The budget spec gains `unit`, `weekly`, `monthly`, `yearly` (dollars per
   period): the CRD, the API type, the kube read and write paths, and the
-  creation audit entry name the unit the project declared.
+  creation audit entry name the unit the project declared. The full write
+  path exists end to end: the declare modal has the money fields, the PATCH
+  keeps them, and the budget page lists every project's budget with its
+  amounts in their own unit. One test guards the validation.
 - Administration page (`/administration`), the platform from above: every
   project that exists and every person in it with the role they hold — read from
   the directory's own records (the Member objects), not a second membership

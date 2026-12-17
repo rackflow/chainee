@@ -16,9 +16,19 @@ const name = ref('weekly')
 // a number input hands back a number once it has one, and a string while it is empty
 const amount = ref<string | number>('')
 const policy = ref('alert')
+// the money declaration: dollars per period, empty means none
+const weekly = ref<string | number>('')
+const monthly = ref<string | number>('')
+const yearly = ref<string | number>('')
 
 // empty means unlimited: an absent amount and a zero amount are different things, and
 // the difference is the whole point of the field
+// a money field: empty means none declared, a number is the declaration
+function numberOrNull(v: string | number): number | null {
+  const s = String(v ?? '').trim()
+  return s === '' ? null : Number(s)
+}
+
 function amountOf(): number | null {
   const v = String(amount.value ?? '').trim()
   if (v === '') return null
@@ -29,6 +39,9 @@ function open() {
   name.value = 'weekly'
   amount.value = ''
   policy.value = 'alert'
+  weekly.value = ''
+  monthly.value = ''
+  yearly.value = ''
   error.value = ''
   adding.value = true
 }
@@ -37,7 +50,10 @@ async function add() {
   busy.value = true
   error.value = ''
   try {
-    await api.addBudget(props.project, { name: name.value, amount: amountOf(), policy: policy.value })
+    await api.addBudget(props.project, {
+      name: name.value, amount: amountOf(), policy: policy.value,
+      weekly: numberOrNull(weekly.value), monthly: numberOrNull(monthly.value), yearly: numberOrNull(yearly.value),
+    })
     adding.value = false
     emit('changed')
   } catch (e) {
@@ -63,7 +79,10 @@ async function update(b: BudgetRow, nextAmount: string, nextPolicy: string) {
   error.value = ''
   try {
     const v = nextAmount.trim()
-    await api.setBudget(props.project, b.name, { amount: v === '' ? null : Number(v), policy: nextPolicy })
+    await api.setBudget(props.project, b.name, {
+      amount: v === '' ? null : Number(v), policy: nextPolicy,
+      unit: b.unit, weekly: b.weekly ?? null, monthly: b.monthly ?? null, yearly: b.yearly ?? null,
+    })
     emit('changed')
   } catch (e) {
     error.value = (e as Error).message
@@ -142,6 +161,21 @@ async function remove(budget: string) {
           <option value="alert">alert only</option>
           <option value="block">block</option>
         </select>
+      </div>
+      <div>
+        <label class="form-label small" for="budget-weekly">Dollars per week</label>
+        <input id="budget-weekly" v-model="weekly" class="form-control form-control-sm" type="number" min="0"
+               placeholder="leave empty for none">
+      </div>
+      <div>
+        <label class="form-label small" for="budget-monthly">Dollars per month</label>
+        <input id="budget-monthly" v-model="monthly" class="form-control form-control-sm" type="number" min="0"
+               placeholder="leave empty for none">
+      </div>
+      <div>
+        <label class="form-label small" for="budget-yearly">Dollars per year</label>
+        <input id="budget-yearly" v-model="yearly" class="form-control form-control-sm" type="number" min="0"
+               placeholder="leave empty for none">
       </div>
       <div v-if="error" class="notice error small">{{ error }}</div>
     </AppModal>

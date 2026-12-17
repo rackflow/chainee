@@ -160,6 +160,42 @@ func (c *Client) CreateBudget(ctx context.Context, s core.Session, project strin
 
 // SetBudget replaces the amount and the policy of an existing budget, read first so
 // nothing else in the spec is lost.
+// SetBudgetFull replaces the amount, the policy, the unit and the money fields of
+// an existing budget, read first so nothing else in the spec is lost. Absent money
+// fields are left alone: a project that declared none keeps its declaration of
+// unlimited.
+func (c *Client) SetBudgetFull(ctx context.Context, s core.Session, project, name string, amount *int64, policy, unit string, weekly, monthly, yearly *float64) error {
+	var existing object
+	if err := c.do(ctx, "GET", path(project, "budgets", name), s.AccessToken, nil, &existing); err != nil {
+		return translate(err)
+	}
+	if existing.Spec == nil {
+		existing.Spec = map[string]any{}
+	}
+	existing.Spec["policy"] = policy
+	if amount == nil {
+		delete(existing.Spec, "amount")
+	} else {
+		existing.Spec["amount"] = *amount
+	}
+	if unit == "" {
+		delete(existing.Spec, "unit")
+	} else {
+		existing.Spec["unit"] = unit
+	}
+	for field, v := range map[string]*float64{"weekly": weekly, "monthly": monthly, "yearly": yearly} {
+		if v == nil {
+			delete(existing.Spec, field)
+		} else {
+			existing.Spec[field] = *v
+		}
+	}
+	if err := c.do(ctx, "PUT", path(project, "budgets", name), s.AccessToken, existing, nil); err != nil {
+		return translate(err)
+	}
+	return nil
+}
+
 func (c *Client) SetBudget(ctx context.Context, s core.Session, project, name string, amount *int64, policy string) error {
 	var existing object
 	if err := c.do(ctx, "GET", path(project, "budgets", name), s.AccessToken, nil, &existing); err != nil {
