@@ -1,0 +1,45 @@
+# The gateway brick: agentgateway, in-cluster, reached through the gateway
+# capability like every other brick (ARCHITECTURE §1).
+#
+# The control plane and its CRDs are installed with the upstream helm chart
+# (oci://cr.agentgateway.dev/charts/agentgateway-crds and .../agentgateway,
+# version v1.8.1) — the chart is the product's own manifest, so a version bump is
+# a commit and nothing else. What lives here is what the platform owns:
+#   - the Gateway the platform routes through, so a Gateway object is a commit
+#   - the gateway Provider: the capability the platform declared, claimed by the
+#     gateway's own Service. The credentialsRef is the platform's model credential
+#     (factory-pi-auth in factory-system): the gateway holds it, and no project
+#     ever does.
+#
+# Not here, deliberately:
+#   - the rate-limit server (sprint 2) and per-project routes (sprint 3)
+#   - the model catalogue: AgentgatewayModel objects, per provider credential
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: chainee-gateway
+  namespace: agentgateway-system
+spec:
+  gatewayClassName: agentgateway
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+---
+apiVersion: factory.chainee.org/v1
+kind: Provider
+metadata:
+  name: gateway-main
+  namespace: factory-system
+spec:
+  capability: gateway
+  endpoint: http://chainee-gateway.agentgateway-system.svc.cluster.local
+  credentialsRef: provider-gateway
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: provider-gateway
+  namespace: factory-system
+stringData:
+  token: ${NANOGPT_API_KEY}

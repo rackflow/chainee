@@ -131,7 +131,12 @@ func (r Runner) providers(ctx context.Context) (map[string]chaineev1.Provider, [
 			continue
 		}
 		detail := p.Spec.Capability + " " + p.Spec.Endpoint
-		if p.Spec.Capability != "runtime" {
+		// runtime is an image reference, and the gateway is an in-cluster Service:
+		// neither answers a probe from this host. Both are verified from inside —
+		// the image by the session, the gateway by the operator's own check —
+		// so the probe does not run for them. A provider that is not Ready is
+		// already reported above, by its status.
+		if p.Spec.Capability != "runtime" && p.Spec.Capability != "gateway" {
 			if code, err := probe(p.Spec.Endpoint); err != nil {
 				checks = append(checks, Check{Name: name, Status: Fail,
 					Detail: detailf("%s unreachable: %v", p.Spec.Endpoint, err),
@@ -142,7 +147,7 @@ func (r Runner) providers(ctx context.Context) (map[string]chaineev1.Provider, [
 		}
 		checks = append(checks, Check{Name: name, Status: OK, Detail: detail})
 	}
-	for _, capability := range []string{"identity", "forge"} {
+	for _, capability := range []string{"identity", "forge", "gateway"} {
 		if enabled[capability] == 0 {
 			checks = append(checks, Check{Name: "provider " + capability, Status: Fail,
 				Detail: "no provider of capability " + capability,

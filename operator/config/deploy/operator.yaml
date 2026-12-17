@@ -23,6 +23,14 @@ rules:
   - apiGroups: [""]
     resources: ["namespaces", "secrets", "configmaps", "pods", "persistentvolumeclaims", "serviceaccounts", "services"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # the gateway brick: the operator creates and owns the per-project route, and
+  # reads the Gateway and the agentgateway CRDs the brick installs
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gateways", "httproutes", "gatewayclasses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["agentgateway.dev"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: [""]
     resources: ["nodes"]
     verbs: ["get", "list", "watch"]

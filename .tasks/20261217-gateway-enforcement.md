@@ -54,8 +54,10 @@ it is automated. If only one thing gets done, it is sprint 2.
   gateway is out of scope — removed from `bricks/` deliberately.
 - The gateway needs no host address, port or config file (bricks/addresses.env.example
   says so): it is an in-cluster Service.
-- Metric names to confirm in this sprint (the plan's phase-1 check):
-  `agentgateway_gen_ai_client_token_usage_sum{gen_ai_token_type="input"|"output"}`
-  on port 15020.
+- Metric names confirmed 2026-12-17: the gateway exposes `agentgateway_*` on
+  15020 (xds_message, config_synchronized, tokio_*, cgroup_*). **No
+  `gen_ai_token_usage` metric yet** — it appears once traffic flows (sprint 4).
+  The consumption source in sprint 5 is still this port; confirm the metric name
+  then, with a real request behind it.
 - k3s: single node, default CNI. Gateway API CRDs (gateway.networking.k8s.io) must
   be installed for HTTPRoute later; check whether k3s ships them.
