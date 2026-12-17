@@ -7,6 +7,12 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `docs/gateway.md`: the gateway documented from outside — what it is made of,
+  how an agent reaches a model, how to configure it (adding a model, changing a
+  limit, rotating the credential, installing a fresh cluster), what is enforced
+  and what is not, and the metrics. No deployment context leaks in: every fact
+  is true of any installation.
+
 - Budget page (`/budget`), the money picture across the platform: one line per
   project's budget, one column per period — tokens per week, dollars per month
   and per year. A blank cell is the project's own declaration: unlimited, not
