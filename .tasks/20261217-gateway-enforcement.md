@@ -1,0 +1,61 @@
+# Gateway: agentgateway in-cluster, from declared capability to enforced budget
+
+Status: started. Model: minimax/minimax-latest via nanogpt (this session).
+
+The budget page shows what each project declared; nothing measures or enforces it.
+This task is the enforcement chain, from the capability being real to a budget that
+refuses. The design is decided in `operator/ARCHITECTURE.md` §1 and the two local
+plan files: `.tasks/20261126-gateway.md` (phases, blockers, risks) and
+`.tasks/20261126-quota-plan.md` (the agentgateway reality check: global limiting
+only, `amount/7` daily, one HTTPRoute per project). Those stay as the reasoning;
+this file is the work.
+
+## Gaps, measured 2026-12-17
+
+| Gap | Evidence |
+|---|---|
+| gateway not installed | no namespace, no unit, not on PATH; `gateway` capability declared in `ProviderSpec` but no manifest claims it |
+| rate-limit server absent | global token limiting needs `backendRef` to a Service; `rateLimit.local` counts requests, not tokens (docs explicit), and is per-instance |
+| one credential everywhere | `factory-pi-auth` byte-identical across namespaces (verified: same hash in protonphoton and demo) |
+| no per-project route | `AgentgatewayPolicy` on a Gateway hits every model on the listener; per-project budget needs one `HTTPRoute` per project |
+| agent bypasses everything | an SSH login *is* `dev` and can read `~/.pi/agent/auth.json`; k3s CNI NetworkPolicy enforcement unverified |
+| no metrics store | no Prometheus, no servicemonitor; `status.consumption` needs a scrape target |
+| no week unit | decided: weekly = daily bucket of `amount/7`, documented |
+
+What already helps: `pi-nanogpt` reads `OPENAI_BASE_URL` and `NANOGPT_API_KEY`
+from the environment — pointing agents at the gateway is a config change, not an
+image change.
+
+## Sprints
+
+| # | Sprint | Pass |
+|---|---|---|
+| 1 | Install agentgateway in-cluster as a brick (manifest = commit); create the `gateway` Provider | `chainee doctor` shows gateway ok; `kubectl get providers` lists it |
+| 2 | Rate-limit server + one hand-written `rateLimit.global` — no Budget involved. The plan says only-one-thing? This. It proves enforcement exists before any reconciler is built | 429 for project A, not B |
+| 3 | Per-project identity: one Authentik client-credentials per project (`aud` = project) + one `HTTPRoute` per project owned by the Project reconciler | two projects = distinct callers, separate buckets |
+| 4 | Move the traffic: agent config → `OPENAI_BASE_URL` = gateway; upstream token leaves the workspace; NetworkPolicy closes egress | agent runs; `curl` to provider from a pod fails |
+| 5 | `Budget` → policy (`amount/7` daily), consumption from the metrics store, `phase: over` flip, refusal line in the room | A refused past its amount, B unaffected; consumption rises for A only |
+
+Sprints 3–5 are bookkeeping on top of a mechanism that must hold a budget before
+it is automated. If only one thing gets done, it is sprint 2.
+
+## Sprint 1 — install agentgateway, claim the capability
+
+- [ ] agentgateway in-cluster: controller + Gateway API, as a brick or a manifest
+      under `operator/config/` — a commit, not a hand edit
+- [ ] the `gateway` Provider object: capability `gateway`, endpoint its Service,
+      credentialsRef its secret
+- [ ] `chainee doctor` shows the gateway ok; `kubectl get providers` lists it
+
+### Notes
+
+- agentgateway is the decided product (ARCHITECTURE §1): in-cluster, reached
+  through the `gateway` capability like every other brick. A host-side model
+  gateway is out of scope — removed from `bricks/` deliberately.
+- The gateway needs no host address, port or config file (bricks/addresses.env.example
+  says so): it is an in-cluster Service.
+- Metric names to confirm in this sprint (the plan's phase-1 check):
+  `agentgateway_gen_ai_client_token_usage_sum{gen_ai_token_type="input"|"output"}`
+  on port 15020.
+- k3s: single node, default CNI. Gateway API CRDs (gateway.networking.k8s.io) must
+  be installed for HTTPRoute later; check whether k3s ships them.
