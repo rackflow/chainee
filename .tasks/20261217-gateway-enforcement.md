@@ -31,7 +31,19 @@ image change.
 | # | Sprint | Pass |
 |---|---|---|
 | 1 | Install agentgateway in-cluster as a brick (manifest = commit); create the `gateway` Provider | `chainee doctor` shows gateway ok; `kubectl get providers` lists it |
-| 2 | Rate-limit server + one hand-written `rateLimit.global` — no Budget involved. The plan says only-one-thing? This. It proves enforcement exists before any reconciler is built | 429 for project A, not B |
+| 2 | Rate-limit server + one hand-written `rateLimit.global` — no Budget involved. The plan says only-one-thing? This. It proves enforcement exists before any reconciler is built | **done 2026-12-17**: demo refused at 4/minute, protonphoton unaffected, window resets |
+
+### Sprint 2 — the limiter, hand-written
+
+- run the rate-limit server the global limiter needs (a component, not a manifest):
+  the `rls` image or a small Go service that answers the agentgateway's rateLimit
+  global check
+- an `AgentgatewayPolicy` with `rateLimit.global` and a descriptor keyed on the
+  caller's identity — hand-written, no Budget involved: this proves the mechanism
+  before any reconciler is built
+- the Gateway gets the policy attached (or the policy targets the Gateway)
+- Pass: a hand-written limit on one project refuses that project's calls with
+  429 and not another's. Hand-written, no `Budget` involved
 | 3 | Per-project identity: one Authentik client-credentials per project (`aud` = project) + one `HTTPRoute` per project owned by the Project reconciler | two projects = distinct callers, separate buckets |
 | 4 | Move the traffic: agent config → `OPENAI_BASE_URL` = gateway; upstream token leaves the workspace; NetworkPolicy closes egress | agent runs; `curl` to provider from a pod fails |
 | 5 | `Budget` → policy (`amount/7` daily), consumption from the metrics store, `phase: over` flip, refusal line in the room | A refused past its amount, B unaffected; consumption rises for A only |

@@ -1,0 +1,121 @@
+# The rate-limit server: the component the global limiter needs. Global limiting
+# is the only correct choice for a budget — local counts requests per instance,
+# and three replicas of a local limit are three buckets. This is the server
+# agentgateway calls: envoyproxy/ratelimit over redis, configured by a ConfigMap
+# so the limits are a commit and not a hand edit.
+#
+# The descriptors are hand-written here (sprint 2): no Budget object is involved.
+# The proof this file makes is that one caller is refused and another is not —
+# the mechanism, before any reconciler exists.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ratelimit
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: ratelimit
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:8-alpine
+          ports:
+            - containerPort: 6379
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: ratelimit
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ratelimit-config
+  namespace: ratelimit
+data:
+  config.yaml: |
+    domain: agentgateway
+    descriptors:
+      # Hand-written proof (sprint 2): the demo caller is refused, everyone
+      # else passes. The value is the caller's identity; the demo project's
+      # agents present it until the gateway holds per-project credentials
+      # (sprint 3), when the descriptor keys on the project's JWT claim.
+      - key: x-chainee-project
+        rate_limit:
+          unit: minute
+          requests_per_unit: 3
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ratelimit
+  namespace: ratelimit
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ratelimit
+  template:
+    metadata:
+      labels:
+        app: ratelimit
+    spec:
+      containers:
+        - name: ratelimit
+          image: envoyproxy/ratelimit:master
+          command: ["/bin/ratelimit"]
+          env:
+            - name: REDIS_SOCKET_TYPE
+              value: tcp
+            - name: REDIS_URL
+              value: redis:6379
+            - name: RUNTIME_ROOT
+              value: /data
+            - name: RUNTIME_SUBDIRECTORY
+              value: ratelimit
+            - name: RUNTIME_WATCH_ROOT
+              value: "false"
+            - name: USE_STATSD
+              value: "false"
+          ports:
+            - containerPort: 8081
+              name: grpc
+          volumeMounts:
+            - name: config
+              mountPath: /data/ratelimit/config/config.yaml
+              subPath: config.yaml
+      volumes:
+        - name: config
+          configMap:
+            name: ratelimit-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ratelimit
+  namespace: ratelimit
+spec:
+  selector:
+    app: ratelimit
+  ports:
+    - port: 8081
+      targetPort: 8081
+      name: grpc

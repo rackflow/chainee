@@ -1,0 +1,62 @@
+# The route the policy protects: one HTTPRoute on the gateway, so a request has
+# somewhere to go and the rate limit has a caller to count. The backend is the
+# gateway's own echo service: the proof of sprint 2 is the refusal, not a real
+# model — the route exists so the policy has something to guard.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: chainee-echo
+  namespace: agentgateway-system
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: chainee-gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: echo
+          port: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo
+  namespace: agentgateway-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: echo
+  template:
+    metadata:
+      labels:
+        app: echo
+    spec:
+      containers:
+        - name: echo
+          image: docker.io/library/httpd:2.4-alpine
+          command: ["sh", "-c"]
+          args:
+            - |
+              sed -i 's/Listen 80/Listen 8080/' /usr/local/apache2/conf/httpd.conf
+              exec httpd -f /usr/local/apache2/conf/httpd.conf -DFOREGROUND
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo
+  namespace: agentgateway-system
+spec:
+  selector:
+    app: echo
+  ports:
+    - port: 80
+      targetPort: 8080

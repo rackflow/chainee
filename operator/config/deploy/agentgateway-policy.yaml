@@ -1,0 +1,30 @@
+# The policy that makes the gateway refuse: rateLimit.global, keyed on the
+# caller's project header, against the rate-limit server.
+#
+# Hand-written (sprint 2): no Budget object is involved, and that is the point —
+# the mechanism must hold a limit before any reconciler is built on it. The
+# descriptor keys on x-chainee-project, which every project's agents present
+# until the gateway holds per-project credentials (sprint 3), when the key
+# becomes the project's JWT claim and the limit the Budget's own.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: chainee-rate-limit
+  namespace: agentgateway-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: chainee-gateway
+  traffic:
+    rateLimit:
+      global:
+        backendRef:
+          name: ratelimit
+          namespace: ratelimit
+          port: 8081
+        domain: agentgateway
+        descriptors:
+          - entries:
+              - name: x-chainee-project
+                expression: 'request.headers["x-chainee-project"]'
