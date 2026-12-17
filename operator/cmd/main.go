@@ -17,6 +17,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
+	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	factoryv1 "chainee.org/chainee/api/v1"
 	"chainee.org/chainee/operator/internal/clients"
@@ -34,6 +35,7 @@ func main() {
 	must(appsv1.AddToScheme(scheme))
 	must(corev1.AddToScheme(scheme))
 	must(factoryv1.AddToScheme(scheme))
+	must(gatewayv1.Install(scheme))
 
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme:  scheme,
@@ -54,7 +56,7 @@ func main() {
 		SetupWithManager(ctrl.Manager) error
 	}{
 		&controllers.ProviderReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
-		&controllers.ProjectReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
+		&controllers.ProjectReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Platform: platform},
 		&controllers.MemberReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Platform: platform},
 		&controllers.RepositoryReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Platform: platform},
 		&controllers.AgentReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(),

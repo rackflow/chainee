@@ -7,6 +7,16 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Per-project identity at the gateway: each project gets one client-credentials
+  client from the directory (its own signing key, its own issuer), a route the
+  gateway serves it on, and its credential in its own namespace. The agent
+  exchanges it for a token at startup; the gateway validates the token against
+  the issuer's published keys and uses the token's client (`client_id`, or
+  `azp`) as the caller's bucket, so two projects are two bucket keys and one may
+  be refused alone. The issuer and JWKS come from each provider's discovery
+  document — no broker is hardcoded; the gateway's caller policy is kept in step
+  by the operator from the projects that exist.
+
 - `docs/gateway.md`: the gateway documented from outside — what it is made of,
   how an agent reaches a model, how to configure it (adding a model, changing a
   limit, rotating the credential, installing a fresh cluster), what is enforced

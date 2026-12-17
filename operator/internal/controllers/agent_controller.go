@@ -590,7 +590,16 @@ printf '{"defaultProvider":"%%s","defaultModel":"%%s","packages":["npm:pi-nanogp
 # the gateway is the provider: the model's base URL points there, and the key
 # the agent holds is the gateway's, not the upstream's. The upstream credential
 # stays in the gateway's secret, where the agent cannot read it.
-printf '{"nanogpt":{"type":"api_key","key":"%%s"}}' "%s" > "$HOME/.pi/agent/auth.json"
+# The key is a token the directory issues to this project alone: the agent
+# exchanges the project's client credential for it, the gateway validates it
+# against the issuer's keys, and the bucket is the project it was issued to.
+GATEWAY_TOKEN=$(curl -sf -u "$GATEWAY_CLIENT_ID:$GATEWAY_CLIENT_SECRET" \
+  -d grant_type=client_credentials "$GATEWAY_TOKEN_URL" | jq -r '.access_token // empty')
+if [ -z "$GATEWAY_TOKEN" ]; then
+  echo "warning: no gateway token for project $(basename "$HOME"); the project credential may be wrong" >&2
+  GATEWAY_TOKEN="$GATEWAY_CLIENT_ID"
+fi
+printf '{"nanogpt":{"type":"api_key","key":"%%s"}}' "$GATEWAY_TOKEN" > "$HOME/.pi/agent/auth.json"
 git config --global user.name %s
 git config --global user.email %s
 git config --global core.sshCommand "ssh -i $HOME/.ssh/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
@@ -611,7 +620,7 @@ su -s /bin/sh dev -c 'git config --global --add safe.directory "*"' 2>/dev/null 
 # the workspace is the home directory, and sshd refuses a home it considers
 # writable by others: the owner keeps full access, nobody else gets any
 chmod 755 %s
-true`, workspaceDir, workspaceDir, reposDir, provider(), gatewayModel(firstNonEmpty(tpl.Spec.Model, model())), gatewayKey(), agent.Name, handle, clone, workspaceDir, agent.Name, handle, workspaceDir)
+true`, workspaceDir, workspaceDir, reposDir, provider(), gatewayModel(firstNonEmpty(tpl.Spec.Model, model())), agent.Name, handle, clone, workspaceDir, agent.Name, handle, workspaceDir)
 
 	// a chat agent is reachable through the room only: no ssh server, so no
 	// port, no key file and no NodePort behind a firewall rule
@@ -679,7 +688,24 @@ true`, workspaceDir, workspaceDir, reposDir, provider(), gatewayModel(firstNonEm
 						Name: "prep", Image: image, ImagePullPolicy: corev1.PullAlways,
 						Command:         []string{"bash", "-c", prep},
 						SecurityContext: &corev1.SecurityContext{RunAsUser: ptr(int64(0))},
-						Env:             []corev1.EnvVar{{Name: "HOME", Value: "/home/dev"}},
+						Env: []corev1.EnvVar{
+							{Name: "HOME", Value: "/home/dev"},
+							// the project's gateway credential, read from the secret the
+							// project reconciler wrote into this namespace
+							{Name: "GATEWAY_CLIENT_ID", ValueFrom: &corev1.EnvVarSource{
+								SecretKeyRef: &corev1.SecretKeySelector{
+									LocalObjectReference: corev1.LocalObjectReference{Name: gatewayCredentialSecret},
+									Key:                  "client_id",
+								},
+							}},
+							{Name: "GATEWAY_CLIENT_SECRET", ValueFrom: &corev1.EnvVarSource{
+								SecretKeyRef: &corev1.SecretKeySelector{
+									LocalObjectReference: corev1.LocalObjectReference{Name: gatewayCredentialSecret},
+									Key:                  "client_secret",
+								},
+							}},
+							{Name: "GATEWAY_TOKEN_URL", Value: gatewayTokenURL(readSecretData(ctx, r.Client, agent.Namespace, gatewayCredentialSecret))},
+						},
 						VolumeMounts: []corev1.VolumeMount{
 							{Name: "creds", MountPath: "/creds", ReadOnly: true},
 							{Name: "piauth", MountPath: "/piauth", ReadOnly: true},

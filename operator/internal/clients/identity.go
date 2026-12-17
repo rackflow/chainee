@@ -208,3 +208,201 @@ func UsernameFor(handle string, taken func(string) (string, bool)) string {
 	suffix := sha256.Sum256([]byte(domain))
 	return base + "-" + hex.EncodeToString(suffix[:])[:6]
 }
+
+// ProjectClient is a project's caller identity at the gateway: the client id and
+// secret the directory issues to it. The project's agents present this; the
+// gateway validates the token it produces; nobody else holds it.
+type ProjectClient struct {
+	ClientID     string
+	ClientSecret string
+	// Issuer and JWKSURL are the provider's own announcement, read from its
+	// discovery document. The gateway validates tokens against these; nothing
+	// composes them, so a different identity provider that serves discovery
+	// somewhere else is configured the same way.
+	Issuer   string
+	JWKSURL  string
+	TokenURL string
+}
+
+// EnsureProjectClient registers a client-credentials application for a project
+// in the directory and returns its credential. It is idempotent: the same
+// project gets the same client, so a reconciled project keeps its identity and
+// its bucket.
+func (i *Identity) EnsureProjectClient(project string) (*ProjectClient, error) {
+	slug := "project-" + project
+	var app struct {
+		Results []struct {
+			PK       json.RawMessage `json:"pk"`
+			Provider json.RawMessage `json:"provider"`
+		} `json:"results"`
+	}
+	if err := i.call("GET", "/api/v3/core/applications/?slug="+url.QueryEscape(slug), nil, &app); err != nil {
+		return nil, err
+	}
+	var appPK, providerPK string
+	if len(app.Results) > 0 {
+		// the list projection already carries the provider; the per-application
+		// detail endpoint is not reliable, so read what the list gave us
+		appPK = pkString(app.Results[0].PK)
+		providerPK = pkString(app.Results[0].Provider)
+	}
+	if appPK == "" {
+		// a client-credentials provider: no browser flow, a machine talks to it
+		var provider struct {
+			PK json.RawMessage `json:"pk"`
+		}
+		flow := i.authorizationFlow()
+		invalidation := i.invalidationFlow()
+		signingKey, err := i.signingKey(slug)
+		if err != nil {
+			return nil, err
+		}
+		if err := i.call("POST", "/api/v3/providers/oauth2/", map[string]any{
+			"name":               slug,
+			"client_type":        "confidential",
+			"signing_key":        signingKey,
+			"authorization_flow": flow,
+			"invalidation_flow":  invalidation,
+			// a machine client is not a browser: the URL is never visited. It
+			// is the provider's own origin, which the directory requires.
+			"redirect_uris":              []map[string]any{{"matching_mode": "strict", "url": i.BaseURL + "/"}},
+			"include_claims_in_id_token": true,
+		}, &provider); err != nil {
+			return nil, err
+		}
+		var created struct {
+			PK json.RawMessage `json:"pk"`
+		}
+		if err := i.call("POST", "/api/v3/core/applications/", map[string]any{
+			"name":            "Project " + project,
+			"slug":            slug,
+			"provider":        pkString(provider.PK),
+			"meta_launch_url": "",
+		}, &created); err != nil {
+			return nil, err
+		}
+		appPK = pkString(created.PK)
+		providerPK = pkString(provider.PK)
+	}
+	if providerPK == "" {
+		return nil, fmt.Errorf("project %q: no gateway client in the directory", project)
+	}
+
+	// the credential lives on the provider the application was created from:
+	// a client-credentials client id and secret, issued once and read from there
+	var provider struct {
+		ClientID     string          `json:"client_id"`
+		ClientSecret string          `json:"client_secret"`
+		SigningKey   json.RawMessage `json:"signing_key"`
+	}
+	if err := i.call("GET", "/api/v3/providers/oauth2/"+url.PathEscape(providerPK)+"/", nil, &provider); err != nil {
+		return nil, err
+	}
+	// a provider created without a signing key signs with the client secret and
+	// publishes no JWKS for the gateway to validate against; give it one
+	if pkString(provider.SigningKey) == "" {
+		key, err := i.signingKey(slug)
+		if err != nil {
+			return nil, err
+		}
+		if err := i.call("PATCH", "/api/v3/providers/oauth2/"+url.PathEscape(providerPK)+"/", map[string]any{"signing_key": key}, nil); err != nil {
+			return nil, err
+		}
+	}
+	if provider.ClientSecret == "" {
+		var rotated struct {
+			Key string `json:"key"`
+		}
+		if err := i.call("POST", "/api/v3/providers/oauth2/"+url.PathEscape(providerPK)+"/rotate_secret/", nil, &rotated); err != nil {
+			return nil, err
+		}
+		provider.ClientSecret = rotated.Key
+	}
+	issuer, jwks, tokenURL, err := i.discover(slug)
+	if err != nil {
+		return nil, err
+	}
+	return &ProjectClient{
+		ClientID:     provider.ClientID,
+		ClientSecret: provider.ClientSecret,
+		Issuer:       issuer,
+		JWKSURL:      jwks,
+		TokenURL:     tokenURL,
+	}, nil
+}
+
+// discover reads an application's OpenID Connect discovery document: the issuer,
+// the JWKS URL to validate its tokens and the token endpoint to obtain one.
+// The directory publishes these; the platform does not compose them.
+func (i *Identity) discover(slug string) (issuer, jwks, tokenURL string, err error) {
+	var doc struct {
+		Issuer        string `json:"issuer"`
+		JWKSURI       string `json:"jwks_uri"`
+		TokenEndpoint string `json:"token_endpoint"`
+	}
+	path := "/application/o/" + url.PathEscape(slug) + "/.well-known/openid-configuration"
+	if err := i.call("GET", path, nil, &doc); err != nil {
+		return "", "", "", err
+	}
+	return doc.Issuer, doc.JWKSURI, doc.TokenEndpoint, nil
+}
+
+// signingKey returns a certificate key pair for a provider to sign its tokens
+// with. Without one the directory signs with the client secret and publishes no
+// key to validate against.
+func (i *Identity) signingKey(slug string) (string, error) {
+	var created struct {
+		PK json.RawMessage `json:"pk"`
+	}
+	if err := i.call("POST", "/api/v3/crypto/certificatekeypairs/generate/", map[string]any{
+		"common_name":   slug,
+		"validity_days": 3650,
+	}, &created); err != nil {
+		return "", err
+	}
+	return pkString(created.PK), nil
+}
+
+// authorizationFlow returns the id of the default authorization flow.
+func (i *Identity) authorizationFlow() string {
+	var res struct {
+		Results []struct {
+			PK          json.RawMessage `json:"pk"`
+			Designation string          `json:"designation"`
+			Slug        string          `json:"slug"`
+		} `json:"results"`
+	}
+	if err := i.call("GET", "/api/v3/flows/instances/", nil, &res); err != nil {
+		return ""
+	}
+	for _, f := range res.Results {
+		if f.Designation == "authorization" && f.Slug == "default-provider-authorization-implicit-consent" {
+			return pkString(f.PK)
+		}
+	}
+	for _, f := range res.Results {
+		if f.Designation == "authorization" {
+			return pkString(f.PK)
+		}
+	}
+	return ""
+}
+
+// invalidationFlow returns the id of the default invalidation flow.
+func (i *Identity) invalidationFlow() string {
+	var res struct {
+		Results []struct {
+			PK          json.RawMessage `json:"pk"`
+			Designation string          `json:"designation"`
+		} `json:"results"`
+	}
+	if err := i.call("GET", "/api/v3/flows/instances/", nil, &res); err != nil {
+		return ""
+	}
+	for _, f := range res.Results {
+		if f.Designation == "invalidation" {
+			return pkString(f.PK)
+		}
+	}
+	return ""
+}

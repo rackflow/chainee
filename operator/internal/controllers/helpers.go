@@ -186,18 +186,6 @@ func gatewayBase() string {
 	return "http://chainee-gateway.agentgateway-system.svc.cluster.local"
 }
 
-// gatewayKey is the credential the agent holds: the gateway's own key, not the
-// upstream's. The gateway authenticates the agent with the key the gateway's
-// model holds, so the agent presents the same credential the gateway presents
-// upstream — one copy, the one that authenticates. Per-project identity
-// (sprint 3) will replace it with a distinct credential per project.
-func gatewayKey() string {
-	if v := os.Getenv("FACTORY_GATEWAY_KEY"); v != "" {
-		return v
-	}
-	return "chainee-agent"
-}
-
 // gatewayModel is the model name the agent asks the gateway for: the prefixed
 // name the gateway's catalogue serves. The gateway strips the prefix and
 // forwards the rest to the provider, so the agent never needs to know the
@@ -207,4 +195,37 @@ func gatewayModel(m string) string {
 		return m
 	}
 	return "nanogpt/" + m
+}
+
+// gatewayName is the Gateway the platform routes through. It is one object, in
+// agentgateway-system, installed by the chart and committed by the platform: the
+// per-project routes point their parentRefs at it.
+func gatewayName() string {
+	if v := os.Getenv("FACTORY_GATEWAY_NAME"); v != "" {
+		return v
+	}
+	return "chainee-gateway"
+}
+
+// gatewayNamespace is the namespace the Gateway lives in.
+func gatewayNamespace() string {
+	if v := os.Getenv("FACTORY_GATEWAY_NAMESPACE"); v != "" {
+		return v
+	}
+	return "agentgateway-system"
+}
+
+// gatewayCredentialSecret is the secret a project's gateway credential lives in,
+// in the project's own namespace.
+const gatewayCredentialSecret = "chainee-gateway-credentials"
+
+// gatewayTokenURL is where an agent exchanges its project credential for the
+// token the gateway validates. It is the token endpoint the directory announces
+// in its discovery document, copied into the project secret by the project
+// reconciler; no host is named here.
+func gatewayTokenURL(secret map[string]string) string {
+	if v := os.Getenv("FACTORY_GATEWAY_TOKEN_URL"); v != "" {
+		return v
+	}
+	return secret["token_url"]
 }
