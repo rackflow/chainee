@@ -1,0 +1,78 @@
+# The model catalogue entry: NanoGPT, served through the gateway. The gateway
+# holds the provider credential; the workspace never does.
+#
+# NanoGPT is an OpenAI-compatible provider: the AgentgatewayModel speaks the
+# openai dialect and the backend carries the provider's own host. The agent
+# sends model "nanogpt/<name>"; the gateway strips the prefix and forwards to
+# nano-gpt.com, which the provider credential authenticates.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: nanogpt
+  namespace: agentgateway-system
+spec:
+  ai:
+    provider:
+      openai:
+        model: minimax/minimax-latest
+      host: nano-gpt.com
+      port: 443
+      path: /api/v1/chat/completions
+  policies:
+    auth:
+      secretRef:
+        name: provider-gateway
+        key: Authorization
+    tls:
+      sni: nano-gpt.com
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: nanogpt
+  namespace: agentgateway-system
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: chainee-gateway
+      sectionName: http
+  match:
+    model: "nanogpt/*"
+  provider: OpenAI
+  baseURL: https://nano-gpt.com/api/v1
+  policies:
+    auth:
+      secretRef:
+        name: provider-gateway
+        key: Authorization
+    transformations:
+      - field: model
+        expression: 'llmRequest.model.stripPrefix("nanogpt/")'
+---
+# The model the platform's credential serves, listed explicitly so the gateway's
+# catalogue carries it and the agent's model discovery accepts it. The wildcard
+# above routes it; this entry makes it visible.
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata:
+  name: nanogpt-minimax
+  namespace: agentgateway-system
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: chainee-gateway
+      sectionName: http
+  match:
+    model: "nanogpt/minimax/minimax-latest"
+  provider: OpenAI
+  baseURL: https://nano-gpt.com/api/v1
+  policies:
+    auth:
+      secretRef:
+        name: provider-gateway
+        key: Authorization
+    transformations:
+      - field: model
+        expression: 'llmRequest.model.stripPrefix("nanogpt/")'

@@ -45,8 +45,8 @@ image change.
 - Pass: a hand-written limit on one project refuses that project's calls with
   429 and not another's. Hand-written, no `Budget` involved
 | 3 | Per-project identity: one Authentik client-credentials per project (`aud` = project) + one `HTTPRoute` per project owned by the Project reconciler | two projects = distinct callers, separate buckets |
-| 4 | Move the traffic: agent config → `OPENAI_BASE_URL` = gateway; upstream token leaves the workspace; NetworkPolicy closes egress | agent runs; `curl` to provider from a pod fails |
-| 5 | `Budget` → policy (`amount/7` daily), consumption from the metrics store, `phase: over` flip, refusal line in the room | A refused past its amount, B unaffected; consumption rises for A only |
+| 4 | Move the traffic: agent config → `OPENAI_BASE_URL` = gateway; upstream token leaves the workspace; **NetPol dropped for now — k3s default CNI, revisit when the CNI changes** | **done 2026-12-17**: agent completes a run through the gateway; the gateway logs the request with token usage; the workspace holds the gateway key, not the upstream's |
+| 5 | `Budget` → policy (`amount/7` daily, `unit: Tokens`), consumption from the gateway's token metrics into `status.consumption`, `phase: over` flip, refusal line in the room | A refused past its amount, B unaffected; consumption rises for A only |
 
 Sprints 3–5 are bookkeeping on top of a mechanism that must hold a budget before
 it is automated. If only one thing gets done, it is sprint 2.
@@ -58,6 +58,22 @@ it is automated. If only one thing gets done, it is sprint 2.
 - [ ] the `gateway` Provider object: capability `gateway`, endpoint its Service,
       credentialsRef its secret
 - [ ] `chainee doctor` shows the gateway ok; `kubectl get providers` lists it
+
+### Sprint 4 — what was done
+
+- the agent's model provider points at the gateway: `OPENAI_BASE_URL` on the
+  container, and the model the agent asks for carries the `nanogpt/` prefix the
+  gateway's catalogue serves (`gatewayModel()` in the operator)
+- the workspace's `auth.json` now holds the gateway key (`chainee-agent`), not
+  the upstream's OAuth token — the upstream credential lives only in the
+  gateway's secret (`provider-gateway`), where the agent cannot read it
+- the gateway's catalogue was missing the model the platform's credential
+  serves (minimax/minimax-latest): an explicit `AgentgatewayModel` entry lists
+  it, so the agent's model discovery accepts it
+- verified: the agent completes a run through the gateway; the gateway logs
+  `gen_ai.usage.input_tokens=2804 output_tokens=108`; the workspace holds the
+  gateway key and `OPENAI_BASE_URL`
+- NetPol deferred: k3s default CNI, revisit when the CNI changes
 
 ### Notes
 

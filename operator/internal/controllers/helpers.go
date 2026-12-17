@@ -7,6 +7,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"os"
+	"strings"
 
 	"chainee.org/chainee/api/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -173,4 +174,37 @@ func repoCredentials(creds map[string]string) (user, pass string, err error) {
 		return "", "", fmt.Errorf("needs a token, or a username and password")
 	}
 	return user, pass, nil
+}
+
+// gatewayBase is the address the agent's model provider points at: the
+// gateway's in-cluster Service. An agent reaches the provider through the
+// gateway and never directly — that is the whole point of the gateway.
+func gatewayBase() string {
+	if v := os.Getenv("FACTORY_GATEWAY_BASE"); v != "" {
+		return v
+	}
+	return "http://chainee-gateway.agentgateway-system.svc.cluster.local"
+}
+
+// gatewayKey is the credential the agent holds: the gateway's own key, not the
+// upstream's. The gateway authenticates the agent with the key the gateway's
+// model holds, so the agent presents the same credential the gateway presents
+// upstream — one copy, the one that authenticates. Per-project identity
+// (sprint 3) will replace it with a distinct credential per project.
+func gatewayKey() string {
+	if v := os.Getenv("FACTORY_GATEWAY_KEY"); v != "" {
+		return v
+	}
+	return "chainee-agent"
+}
+
+// gatewayModel is the model name the agent asks the gateway for: the prefixed
+// name the gateway's catalogue serves. The gateway strips the prefix and
+// forwards the rest to the provider, so the agent never needs to know the
+// provider's own model id.
+func gatewayModel(m string) string {
+	if strings.HasPrefix(m, "nanogpt/") {
+		return m
+	}
+	return "nanogpt/" + m
 }

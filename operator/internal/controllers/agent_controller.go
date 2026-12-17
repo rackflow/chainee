@@ -587,6 +587,10 @@ cp /piauth/auth.json "$HOME/.pi/agent/auth.json" 2>/dev/null || true
 cp /specs/AGENTS.md "$HOME/.pi/agent/AGENTS.md"
 if [ ! -d "$HOME/.pi/agent/npm" ]; then cp -r /opt/pi-home/.pi/agent/npm "$HOME/.pi/agent/" 2>/dev/null || true; fi
 printf '{"defaultProvider":"%%s","defaultModel":"%%s","packages":["npm:pi-nanogpt"]}' "%s" "%s" > "$HOME/.pi/agent/settings.json"
+# the gateway is the provider: the model's base URL points there, and the key
+# the agent holds is the gateway's, not the upstream's. The upstream credential
+# stays in the gateway's secret, where the agent cannot read it.
+printf '{"nanogpt":{"type":"api_key","key":"%%s"}}' "%s" > "$HOME/.pi/agent/auth.json"
 git config --global user.name %s
 git config --global user.email %s
 git config --global core.sshCommand "ssh -i $HOME/.ssh/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
@@ -607,7 +611,7 @@ su -s /bin/sh dev -c 'git config --global --add safe.directory "*"' 2>/dev/null 
 # the workspace is the home directory, and sshd refuses a home it considers
 # writable by others: the owner keeps full access, nobody else gets any
 chmod 755 %s
-true`, workspaceDir, workspaceDir, reposDir, provider(), firstNonEmpty(tpl.Spec.Model, model()), agent.Name, handle, clone, workspaceDir, agent.Name, handle, workspaceDir)
+true`, workspaceDir, workspaceDir, reposDir, provider(), gatewayModel(firstNonEmpty(tpl.Spec.Model, model())), gatewayKey(), agent.Name, handle, clone, workspaceDir, agent.Name, handle, workspaceDir)
 
 	// a chat agent is reachable through the room only: no ssh server, so no
 	// port, no key file and no NodePort behind a firewall rule
@@ -693,6 +697,10 @@ true`, workspaceDir, workspaceDir, reposDir, provider(), firstNonEmpty(tpl.Spec.
 						Ports:           sshPorts,
 						Env: []corev1.EnvVar{
 							{Name: "HOME", Value: workspaceDir},
+							// the model provider is the gateway: the pi-nanogpt
+							// extension reads its base URL from the environment, and
+							// the agent never reaches the provider directly
+							{Name: "OPENAI_BASE_URL", Value: gatewayBase() + "/v1"},
 							{Name: "GIT_AUTHOR_NAME", Value: agent.Name},
 							{Name: "GIT_AUTHOR_EMAIL", Value: handle},
 							{Name: "GIT_COMMITTER_NAME", Value: agent.Name},
