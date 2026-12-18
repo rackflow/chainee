@@ -5,8 +5,8 @@
 // The amounts are what each project declared, in the unit it declared: tokens
 // where the platform counts (what passes through the gateway), dollars where a
 // project put a price on its own spend. A blank cell is the project's own
-// declaration: unlimited, not zero. Consumption is the gateway's question and it
-// has not been asked yet, so the column is honest about it.
+// declaration: unlimited, not zero. Consumption is what the gateway counted for
+// the project this week.
 import type { BudgetLine } from '~/composables/api'
 
 const api = useApi()
@@ -83,7 +83,7 @@ const cell = (value: number | null | undefined, unit: string): string => {
                   <td class="small">{{ l.budget.unit === 'tokens' || !l.budget.unit ? cell(l.budget.amount, 'tokens') : '—' }}</td>
                   <td class="small">{{ cell(l.budget.monthly, 'dollars') }}</td>
                   <td class="small">{{ cell(l.budget.yearly, 'dollars') }}</td>
-                  <td class="small">{{ l.budget.consumption ? l.budget.consumption.toLocaleString('en') : '—' }}</td>
+                  <td class="small" :class="`phase-${l.budget.phase || 'Ready'}`">{{ l.budget.consumption ? l.budget.consumption.toLocaleString('en') : '—' }}</td>
                   <td class="small">{{ l.budget.policy }}</td>
                 </tr>
               </tbody>
@@ -95,7 +95,6 @@ const cell = (value: number | null | undefined, unit: string): string => {
 
         <p v-if="lines.length" class="small text-muted">
           A blank cell is the project's declaration: unlimited, not zero.
-          Consumption waits for a gateway to count.
         </p>
       </template>
     </div>

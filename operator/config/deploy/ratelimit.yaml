@@ -99,6 +99,10 @@ spec:
             - containerPort: 8081
               name: grpc
           volumeMounts:
+            # subPath, not the directory: the server reads every file it finds,
+            # and kubelet's symlink target would look like a second config.
+            # A subPath mount does not see ConfigMap updates, so the operator
+            # restarts this Deployment when the limits change.
             - name: config
               mountPath: /data/ratelimit/config/config.yaml
               subPath: config.yaml

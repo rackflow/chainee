@@ -18,6 +18,8 @@ const (
 	PhasePending Phase = "Pending"
 	PhaseReady   Phase = "Ready"
 	PhaseError   Phase = "Error"
+	// PhaseOver is a budget past its allowance: consumption reached the amount.
+	PhaseOver Phase = "Over"
 )
 
 // ProviderSpec declares how to reach a capability. The product behind it is
@@ -73,12 +75,16 @@ type BudgetSpec struct {
 	// Absent means tokens, the platform's own unit.
 	// +optional
 	Unit string `json:"unit,omitempty"`
-	// Weekly, Monthly, Yearly are dollars per period, where a project put a price
-	// on its own spend. Omitted means the project declared no money limit.
+	// Weekly is dollars per week, where a project put a price on its own spend.
+	// Omitted means the project declared no money limit.
 	// +optional
 	Weekly *float64 `json:"weekly,omitempty"`
+	// Monthly is dollars per month, where a project put a price on its own spend.
+	// Omitted means the project declared no money limit.
 	// +optional
 	Monthly *float64 `json:"monthly,omitempty"`
+	// Yearly is dollars per year, where a project put a price on its own spend.
+	// Omitted means the project declared no money limit.
 	// +optional
 	Yearly *float64 `json:"yearly,omitempty"`
 	// Owner is the project whose spending this bounds. Derived by the operator from
@@ -90,9 +96,14 @@ type BudgetSpec struct {
 
 type BudgetStatus struct {
 	Phase Phase `json:"phase,omitempty"`
-	// Consumption is the tokens spent in the current period. Zero until something
-	// measures it: no gateway, nothing counted.
+	// Consumption is the tokens spent in the current period, counted from the
+	// gateway's token metrics.
 	Consumption int64 `json:"consumption,omitempty"`
+	// Observed is the gateway's cumulative token counter for this project as of
+	// the last scrape: the gateway restarts its counter, so a rise is what
+	// counts, and a fall means the counter started again.
+	// +optional
+	Observed int64 `json:"observed,omitempty"`
 	// PeriodStart is the first instant of the current week, RFC 3339.
 	PeriodStart string `json:"periodStart,omitempty"`
 	Message     string `json:"message,omitempty"`

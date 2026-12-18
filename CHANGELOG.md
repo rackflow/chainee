@@ -7,6 +7,39 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Budgets are enforced by the gateway: `Budget.spec.amount` (tokens per week)
+  becomes a per-caller daily token ceiling in the rate-limit server (`amount/7`
+  — the limiter has no `week`), keyed on the project's client identity, so one
+  project is refused at its limit and another is unaffected. The gateway charges
+  each request its token count; consumption is read from the gateway's token
+  counters into `status.consumption`. A budget that reaches its amount turns
+  `phase: Over`, says so once in the project room, and emits an `OverBudget`
+  event. If a project declares several budgets the strictest one is enforced;
+  a project with no budget gets the catch-all ceiling.
+- The operator logs what it does and emits Kubernetes events: a `-log-level`
+  flag (debug, info, warn, error; default info), info lines for the decisions
+  that change state (limit written, limiter rolled, overrun announced, status
+  written), error lines with the cause on every failure path, and Warning
+  events for the failures (`LimitWriteFailed`, `GatewayUnreachable`,
+  `AnnounceFailed`, `InvalidAmount`).
+
+### Fixed
+
+- The budget reconciler no longer loops on an overrun or writes a stale status:
+  the status it computed is kept aside across the annotation update (a
+  subresource-bearing Update returns the server's old status), the status is
+  written against the object as it stands after the annotation update, and the
+  room announcement happens once per period.
+- The rate-limit server now actually loads the limits the operator writes: its
+  configuration is a `subPath` mount, which never sees a ConfigMap update, so
+  the operator rolls the Deployment when the configuration's checksum changes.
+- Project gateway credentials are read from the right application: the
+  directory's application list is filtered here, because the query string is
+  not an exact filter there — every project had been handed the first
+  application's client id. Signing keys are reused when they already exist.
+
+### Added
+
 - Per-project identity at the gateway: each project gets one client-credentials
   client from the directory (its own signing key, its own issuer), a route the
   gateway serves it on, and its credential in its own namespace. The agent

@@ -1,8 +1,6 @@
 <script setup lang="ts">
-// Budgets: what a project may spend, in tokens per week.
-//
-// Nothing enforces this yet — there is no gateway in the cluster, so nothing counts.
-// The card says so instead of showing a limit as if it were a fact.
+// Budgets: what a project may spend, in tokens per week. The gateway enforces a
+// token budget: the status line is what it counted.
 import type { BudgetRow } from '~/composables/api'
 
 const props = defineProps<{ project: string; budgets: BudgetRow[] | null }>()
@@ -182,9 +180,9 @@ async function remove(budget: string) {
 
     <div class="card-footer small text-muted">
       <template v-if="budgets && budgets.length">
-        <span v-for="b in budgets" :key="b.name" class="d-block">{{ b.message }}</span>
+        <span v-for="b in budgets" :key="b.name" class="d-block" :class="`phase-${b.phase || 'Ready'}`">{{ b.message }}</span>
       </template>
-      <template v-else>Not enforced yet: nothing measures consumption until the gateway is installed.</template>
+      <template v-else>No budget declared: unlimited.</template>
     </div>
   </div>
 </template>

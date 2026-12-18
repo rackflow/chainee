@@ -5,6 +5,8 @@
 .phase-Ready { color: #6c757d; }
 .phase-Pending { color: #b35900; }
 .phase-Error { color: #cf222e; }
+/* a budget spent past its amount: the gateway is refusing the project */
+.phase-Over { color: #cf222e; font-weight: 600; }
 .table td, .table th { vertical-align: middle; }
 .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
 .notice { border-left: 3px solid #d0d7de; padding: .6rem .9rem; background: #f6f8fa; }

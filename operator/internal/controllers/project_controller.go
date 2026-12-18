@@ -255,6 +255,8 @@ func (r *ProjectReconciler) ensureCallerPolicy(ctx context.Context) error {
 			},
 		})
 	}
+	// the same caller expression labels the gateway's token metrics, so what is
+	// counted is what the budget reconciler reads
 	policy := &unstructured.Unstructured{Object: map[string]any{
 		"apiVersion": "agentgateway.dev/v1alpha1",
 		"kind":       "AgentgatewayPolicy",
@@ -269,6 +271,16 @@ func (r *ProjectReconciler) ensureCallerPolicy(ctx context.Context) error {
 				"kind":  "Gateway",
 				"name":  gatewayName(),
 			}},
+			"frontend": map[string]any{
+				"metrics": map[string]any{
+					"attributes": map[string]any{
+						"add": []any{map[string]any{
+							"name":       "chainee_project",
+							"expression": `has(jwt.client_id) ? jwt.client_id : jwt.azp`,
+						}},
+					},
+				},
+			},
 			"traffic": map[string]any{
 				"phase": "PreRouting",
 				"jwtAuthentication": map[string]any{

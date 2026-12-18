@@ -53,7 +53,6 @@ spec:
                 description: |-
                   Monthly is dollars per month, where a project put a price on its own spend.
                   Omitted means the project declared no money limit.
-                format: double
                 type: number
               owner:
                 description: |-
@@ -73,31 +72,36 @@ spec:
               unit:
                 description: |-
                   Unit is the currency the amount is counted in: "tokens" or "dollars".
-                  Absent means tokens, the platform's own unit — what passes through the
-                  gateway is what the platform can count.
+                  Absent means tokens, the platform's own unit.
                 type: string
               weekly:
                 description: |-
                   Weekly is dollars per week, where a project put a price on its own spend.
-                format: double
+                  Omitted means the project declared no money limit.
                 type: number
               yearly:
                 description: |-
                   Yearly is dollars per year, where a project put a price on its own spend.
-                format: double
+                  Omitted means the project declared no money limit.
                 type: number
-
             type: object
           status:
             properties:
               consumption:
                 description: |-
-                  Consumption is the tokens spent in the current period. Zero until something
-                  measures it: no gateway, nothing counted.
+                  Consumption is the tokens spent in the current period, counted from the
+                  gateway's token metrics.
                 format: int64
                 type: integer
               message:
                 type: string
+              observed:
+                description: |-
+                  Observed is the gateway's cumulative token counter for this project as of
+                  the last scrape: the gateway restarts its counter, so a rise is what
+                  counts, and a fall means the counter started again.
+                format: int64
+                type: integer
               periodStart:
                 description: PeriodStart is the first instant of the current week,
                   RFC 3339.

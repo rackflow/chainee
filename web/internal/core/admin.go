@@ -316,11 +316,8 @@ func AddAgent(ctx context.Context, s Session, editor ProjectEditor, project stri
 	return Agent{Name: in.Name, Template: in.Template, Harness: in.Harness, Capabilities: caps, Phase: "Pending"}, nil
 }
 
-// AddBudget validates, then declares.
-//
-// Nothing enforces it: there is no gateway in the cluster, so consumption stays zero
-// and the budget is a declaration. Saying so here keeps the console from presenting
-// a limit as a fact.
+// AddBudget validates, then declares. The gateway enforces the amount and the
+// budget's status carries what it counted.
 func AddBudget(ctx context.Context, s Session, editor ProjectEditor, project string, in NewBudget) (Budget, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	in.Policy = strings.TrimSpace(in.Policy)

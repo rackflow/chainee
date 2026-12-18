@@ -14,6 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"go.uber.org/zap/zapcore"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
@@ -26,10 +27,14 @@ import (
 
 func main() {
 	var metricsAddr string
+	var logLevel string
 	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "metrics endpoint")
+	flag.StringVar(&logLevel, "log-level", "info", "log level: debug, info, warn or error")
 	flag.Parse()
 
-	ctrl.SetLogger(zap.New(zap.UseDevMode(true)))
+	level, err := zapcore.ParseLevel(logLevel)
+	must(err)
+	ctrl.SetLogger(zap.New(zap.UseDevMode(true), zap.Level(level)))
 	scheme := runtime.NewScheme()
 	must(clientgoscheme.AddToScheme(scheme))
 	must(appsv1.AddToScheme(scheme))
@@ -62,7 +67,8 @@ func main() {
 		&controllers.AgentReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(),
 			Platform: platform, NodeIP: nodeIP, Image: image, DockerHost: dockerHost},
 		&controllers.RoomReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Platform: platform},
-		&controllers.BudgetReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()},
+		&controllers.BudgetReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Platform: platform,
+			Recorder: mgr.GetEventRecorder("chainee-operator")},
 		&controllers.CapabilityReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(),
 			Platform: &controllers.AgentReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), Platform: platform}},
 	}

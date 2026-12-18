@@ -61,16 +61,19 @@ func (i *Identity) call(method, path string, body any, out any) error {
 func (i *Identity) Group(name string) (string, error) {
 	var res struct {
 		Results []struct {
-			PK json.RawMessage `json:"pk"`
+			PK   json.RawMessage `json:"pk"`
+			Name string          `json:"name"`
 		} `json:"results"`
 	}
 	if err := i.call("GET", "/api/v3/core/groups/?name="+url.QueryEscape(name), nil, &res); err != nil {
 		return "", err
 	}
-	if len(res.Results) == 0 {
-		return "", nil
+	for _, g := range res.Results {
+		if g.Name == name {
+			return pkString(g.PK), nil
+		}
 	}
-	return pkString(res.Results[0].PK), nil
+	return "", nil
 }
 
 // EnsureGroup creates the group when missing.
@@ -89,16 +92,19 @@ func (i *Identity) EnsureGroup(name string) (string, error) {
 func (i *Identity) User(handle string) (string, error) {
 	var res struct {
 		Results []struct {
-			PK json.RawMessage `json:"pk"`
+			PK    json.RawMessage `json:"pk"`
+			Email string          `json:"email"`
 		} `json:"results"`
 	}
 	if err := i.call("GET", "/api/v3/core/users/?email="+url.QueryEscape(handle), nil, &res); err != nil {
 		return "", err
 	}
-	if len(res.Results) == 0 {
-		return "", nil
+	for _, u := range res.Results {
+		if u.Email == handle {
+			return pkString(u.PK), nil
+		}
 	}
-	return pkString(res.Results[0].PK), nil
+	return "", nil
 }
 
 // EnsureUser creates the user in the group when missing, returning its id and a
@@ -233,18 +239,25 @@ func (i *Identity) EnsureProjectClient(project string) (*ProjectClient, error) {
 	var app struct {
 		Results []struct {
 			PK       json.RawMessage `json:"pk"`
+			Slug     string          `json:"slug"`
 			Provider json.RawMessage `json:"provider"`
 		} `json:"results"`
 	}
-	if err := i.call("GET", "/api/v3/core/applications/?slug="+url.QueryEscape(slug), nil, &app); err != nil {
+	if err := i.call("GET", "/api/v3/core/applications/?search="+url.QueryEscape(slug), nil, &app); err != nil {
 		return nil, err
 	}
 	var appPK, providerPK string
-	if len(app.Results) > 0 {
+	for _, a := range app.Results {
+		// the query string is not an exact filter on every directory: match the
+		// slug here, or every project would read another project's application
 		// the list projection already carries the provider; the per-application
 		// detail endpoint is not reliable, so read what the list gave us
-		appPK = pkString(app.Results[0].PK)
-		providerPK = pkString(app.Results[0].Provider)
+		if a.Slug != slug {
+			continue
+		}
+		appPK = pkString(a.PK)
+		providerPK = pkString(a.Provider)
+		break
 	}
 	if appPK == "" {
 		// a client-credentials provider: no browser flow, a machine talks to it
@@ -351,6 +364,22 @@ func (i *Identity) discover(slug string) (issuer, jwks, tokenURL string, err err
 // with. Without one the directory signs with the client secret and publishes no
 // key to validate against.
 func (i *Identity) signingKey(slug string) (string, error) {
+	// the certificate's common name is unique in the directory: reuse the one
+	// this project already has rather than generating a second
+	var existing struct {
+		Results []struct {
+			PK   json.RawMessage `json:"pk"`
+			Name string          `json:"name"`
+		} `json:"results"`
+	}
+	if err := i.call("GET", "/api/v3/crypto/certificatekeypairs/?search="+url.QueryEscape(slug), nil, &existing); err != nil {
+		return "", err
+	}
+	for _, k := range existing.Results {
+		if k.Name == slug {
+			return pkString(k.PK), nil
+		}
+	}
 	var created struct {
 		PK json.RawMessage `json:"pk"`
 	}

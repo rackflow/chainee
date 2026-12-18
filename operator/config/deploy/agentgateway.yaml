@@ -11,8 +11,13 @@
 #     (factory-pi-auth in factory-system): the gateway holds it, and no project
 #     ever does.
 #
+#   - a Service for the proxy's own metrics: the operator scrapes consumption
+#     from it, so the endpoint is a commit and not a port-forward
+#
 # Not here, deliberately:
-#   - the rate-limit server (sprint 2) and per-project routes (sprint 3)
+#   - the rate-limit server and its configuration: the operator's budget
+#     reconciler writes the per-project limits into the server's ConfigMap
+#   - per-project routes: the project reconciler creates and owns them
 #   - the model catalogue: AgentgatewayModel objects, per provider credential
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -51,3 +56,20 @@ metadata:
   namespace: factory-system
 stringData:
   token: ${NANOGPT_API_KEY}
+---
+# The proxy pods expose their metrics on 15020; the Service makes them reachable
+# by name from inside the cluster, which is how the budget reconciler counts.
+apiVersion: v1
+kind: Service
+metadata:
+  name: chainee-gateway-metrics
+  namespace: agentgateway-system
+  labels:
+    factory/managed: "true"
+spec:
+  selector:
+    gateway.networking.k8s.io/gateway-name: chainee-gateway
+  ports:
+    - name: metrics
+      port: 15020
+      targetPort: 15020

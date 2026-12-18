@@ -1,15 +1,17 @@
-# The policy that makes the gateway refuse: rateLimit.global, keyed on the
-# caller's project header, against the rate-limit server.
+# The budget mechanism: every request through the gateway is counted, in tokens,
+# against the project whose token it carries. The ceiling per project lives in
+# the rate-limit server's configuration — written there by the budget
+# reconciler from each Budget — so this policy is the same for every
+# installation and names no project.
 #
-# Hand-written (sprint 2): no Budget object is involved, and that is the point —
-# the mechanism must hold a limit before any reconciler is built on it. The
-# descriptor keys on x-chainee-project, which every project's agents present
-# until the gateway holds per-project credentials (sprint 3), when the key
-# becomes the project's JWT claim and the limit the Budget's own.
+# The bucket key is the caller's own identity, taken from the validated token's
+# client: the standard client_id claim, or azp for a directory that omits it.
+# The same expression labels the gateway's token metrics (the operator's
+# metrics policy), so what is counted here is what is metered there.
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayPolicy
 metadata:
-  name: chainee-rate-limit
+  name: chainee-budget
   namespace: agentgateway-system
 spec:
   targetRefs:
@@ -27,4 +29,5 @@ spec:
         descriptors:
           - entries:
               - name: x-chainee-project
-                expression: 'request.headers["x-chainee-project"]'
+                expression: 'has(jwt.client_id) ? jwt.client_id : jwt.azp'
+            unit: Tokens

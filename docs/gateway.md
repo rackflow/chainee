@@ -23,9 +23,10 @@ agent ──▶ gateway ──▶ provider
 | `Gateway` | `operator/config/deploy/agentgateway.yaml` | the listener the platform routes through; allows `HTTPRoute` and `AgentgatewayModel` from all namespaces |
 | `Provider` `gateway-main` | same file | the capability claimed: the gateway's Service address, `credentialsRef` = its credential secret |
 | Model catalogue | `operator/config/deploy/agentgateway-model.yaml` | `AgentgatewayModel` entries: the provider, the base URL, the credential, and the model-name transformation |
-| Rate-limit server | `operator/config/deploy/ratelimit.yaml` | `envoyproxy/ratelimit` + redis; the global limiter's buckets, configured by a ConfigMap |
-| Policy | `operator/config/deploy/agentgateway-policy.yaml` | `rateLimit.global`: the refusal, keyed on the caller's project |
-| Route | `operator/config/deploy/agentgateway-route.yaml` | the HTTPRoute the policy guards (the echo backend is a stand-in until real routes exist) |
+| Rate-limit server | `operator/config/deploy/ratelimit.yaml` | `envoyproxy/ratelimit` + redis; the global limiter's token buckets, configured by a ConfigMap |
+| Budget policy | `operator/config/deploy/agentgateway-policy.yaml` | `rateLimit.global`, `unit: Tokens`: every request is charged its token count against the caller's project |
+| Caller policy | reconciled by the operator | `AgentgatewayPolicy chainee-caller`: validates each project's token against the issuer's JWKS, labels the token metrics with `chainee_project`, and sets the bucket key |
+| Metrics | `agentgateway-system/chainee-gateway-metrics` | the proxy's Prometheus endpoint on port 15020; the budget reconciler reads the per-project token counters there |
 
 Everything is a commit: the chart install is documented in the file header, the
 limits are a ConfigMap, the policy is YAML. Nothing about the gateway is a hand
@@ -44,12 +45,14 @@ edit on a server.
 4. The gateway authenticates the caller and applies the budget, then sends the
    request upstream with **its own** credential — the one in the
    `provider-gateway` secret, which the agent never holds.
-5. The workspace's `auth.json` holds the **gateway key**, not the upstream's:
-   the agent presents a credential the gateway understands, and the upstream
-   credential stays in the gateway's secret.
+5. The workspace's `auth.json` holds the **project's gateway token**, not the
+   upstream's: the agent exchanges its project credential for a token at the
+   directory's token endpoint at startup, and presents that token to the
+   gateway. The upstream credential stays in the gateway's secret.
 
-The result: an SSH login into the agent's workspace reads a key that opens the
-gateway, not the provider. The bypass that made every policy decoration is gone.
+The result: an SSH login into the agent's workspace reads a credential for the
+gateway, scoped to its own project, not the provider's key. The bypass that
+made every policy decoration is gone.
 
 ## How to configure it
 
@@ -90,21 +93,30 @@ list is a 404 from the agent's side even though the gateway would route it.
 
 ### Changing a limit
 
-The limits live in the rate-limit server's ConfigMap
-(`operator/config/deploy/ratelimit.yaml`, key `ratelimit-config`):
+A project's limit is its `Budget` object: `spec.amount` is tokens per week. The
+operator writes every budget into the rate-limit server's ConfigMap
+(`ratelimit/ratelimit-config`) as a per-caller daily ceiling — `amount/7`,
+because the limiter has no `week` unit — and rolls the limiter, whose
+configuration file is a `subPath` mount and does not see ConfigMap updates.
+Raise the budget by changing the object; nothing is hand-edited.
+
+A caller with no declared budget gets a catch-all ceiling large enough to be
+no ceiling. Where a project declares several budgets the strictest one is
+enforced.
+
+The ConfigMap's shape is the limiter's own:
 
 ```yaml
 descriptors:
   - key: x-chainee-project
+    value: "<the caller's client_id>"
     rate_limit:
-      unit: minute
-      requests_per_unit: 3
+      unit: day
+      requests_per_unit: <daily tokens>
 ```
 
-`unit` is the window (`second`, `minute`, `hour`, `day`, `month`, `year` — the
-gateway's rate-limit service has no `week`; a weekly budget is a daily bucket
-of `amount/7`, documented as such). `requests_per_unit` is the ceiling per
-window. Change the ConfigMap and the server picks it up on its next check.
+`unit` is the limiter's window (`second`, `minute`, `hour`, `day`, `month`,
+`year`).
 
 ### Changing the credential
 
@@ -138,16 +150,22 @@ the host — the operator verifies it from inside.
 | Thing | Status |
 |---|---|
 | The agent reaches the provider through the gateway | **enforced** — the workspace holds the gateway key, the upstream credential is the gateway's |
-| One caller is refused, another unaffected | **proven** — the hand-written policy refuses the demo project at its limit and leaves others alone |
-| Token budgets per project | **next** — `Budget.spec.amount` (tokens/week) becomes the rate-limit descriptor (`unit: Tokens`, `amount/7` daily); consumption is scraped from the gateway's `gen_ai.usage.*` metrics into `status.consumption` |
-| Per-project identity | **next** — one Authentik client-credentials per project (`aud` = project); the descriptor keys on the project's JWT claim instead of a header |
+| Per-project identity | **enforced** — one client-credentials client per project, its credential in the project's namespace; the gateway validates the token and buckets on the client |
+| Token budgets per project | **enforced** — `Budget.spec.amount` becomes a daily token ceiling (`amount/7`); consumption is the gateway's token counters for that caller, read into `status.consumption`; `status.phase` turns `Over` at the amount and one message goes to the project room |
+| One caller refused, another unaffected | **enforced** — buckets are keyed on the caller's client, so each project spends its own |
+| `policy: alert` vs `policy: block` | **not yet** — both block at the gateway today; `alert` is recorded but does not exempt the caller |
+| Warning before the limit | **not yet** — only the overrun is reported |
 | Egress closed (NetworkPolicy) | **deferred** — k3s default CNI; revisit when the CNI changes |
-| Weekly budget | expressed as a daily bucket of `amount/7`, documented as such — the gateway has no `week` unit |
+| Weekly budget | expressed as a daily bucket of `amount/7`, documented as such — the limiter has no `week` unit; a weekly amount is therefore spent evenly, not spent-then-stopped |
 
 ## Metrics
 
-The gateway exposes `agentgateway_*` on port 15020. The token-usage metrics
-(`gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`) appear per request
-once traffic flows; they are the consumption source the budget reconciler reads
-in the next sprint. Confirm the exact metric names against a real request before
-wiring the reconciler.
+The gateway exposes `agentgateway_*` on port 15020, through the
+`chainee-gateway-metrics` Service. The token counters are
+`agentgateway_gen_ai_client_token_usage_sum`, one series per
+`gen_ai_token_type` and per `chainee_project` (the caller's client identity).
+Input and output are the tokens a budget is counted in; the cached types are
+part of input and must not be added again. The budget reconciler scrapes these
+counters every minute and accumulates them into the budget's consumption — the
+counter is per process, so a gateway restart starts it again and the
+reconciler carries the total forward.
