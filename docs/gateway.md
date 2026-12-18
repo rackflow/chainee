@@ -1,5 +1,8 @@
 # The gateway
 
+For budgets themselves — the object, the weekly-to-daily translation, the
+security model — see `docs/budgets.md`.
+
 The gateway is agentgateway, in-cluster, reached through the `gateway`
 capability like every other brick. It is the one place that sees the tokens
 being spent, so it is where cost is enforced — not invented elsewhere.

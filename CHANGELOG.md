@@ -16,6 +16,12 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
   `phase: Over`, says so once in the project room, and emits an `OverBudget`
   event. If a project declares several budgets the strictest one is enforced;
   a project with no budget gets the catch-all ceiling.
+- `docs/budgets.md`: how a budget is specified (tokens per week, unlimited vs
+  zero, the optional dollar declarations), what a weekly allowance becomes
+  (a daily bucket of `amount/7`), how consumption is counted and the overrun
+  announced, and the security model (who spends whose allowance, what holds the
+  caller to its project, what a budget does not enforce).
+
 - The operator logs what it does and emits Kubernetes events: a `-log-level`
   flag (debug, info, warn, error; default info), info lines for the decisions
   that change state (limit written, limiter rolled, overrun announced, status
@@ -36,7 +42,15 @@ Versioning: [semantic](https://semver.org/spec/v2.0.0.html).
 - Project gateway credentials are read from the right application: the
   directory's application list is filtered here, because the query string is
   not an exact filter there — every project had been handed the first
-  application's client id. Signing keys are reused when they already exist.
+  application's client id. Signing keys are reused when they already exist, and
+  an application whose provider is gone is given a new one instead of staying
+  unusable.
+
+### Changed
+
+- The forge no longer offers an open sign-up form: accounts arrive from the
+  identity provider only (`ALLOW_ONLY_EXTERNAL_REGISTRATION`), so the brick
+  behind SSO cannot be used to create accounts the platform never asked for.
 
 ### Added
 

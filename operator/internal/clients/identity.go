@@ -259,7 +259,7 @@ func (i *Identity) EnsureProjectClient(project string) (*ProjectClient, error) {
 		providerPK = pkString(a.Provider)
 		break
 	}
-	if appPK == "" {
+	if appPK == "" || providerPK == "" {
 		// a client-credentials provider: no browser flow, a machine talks to it
 		var provider struct {
 			PK json.RawMessage `json:"pk"`
@@ -283,19 +283,30 @@ func (i *Identity) EnsureProjectClient(project string) (*ProjectClient, error) {
 		}, &provider); err != nil {
 			return nil, err
 		}
-		var created struct {
-			PK json.RawMessage `json:"pk"`
-		}
-		if err := i.call("POST", "/api/v3/core/applications/", map[string]any{
-			"name":            "Project " + project,
-			"slug":            slug,
-			"provider":        pkString(provider.PK),
-			"meta_launch_url": "",
-		}, &created); err != nil {
-			return nil, err
-		}
-		appPK = pkString(created.PK)
 		providerPK = pkString(provider.PK)
+		if appPK == "" {
+			var created struct {
+				PK json.RawMessage `json:"pk"`
+			}
+			if err := i.call("POST", "/api/v3/core/applications/", map[string]any{
+				"name":            "Project " + project,
+				"slug":            slug,
+				"provider":        providerPK,
+				"meta_launch_url": "",
+			}, &created); err != nil {
+				return nil, err
+			}
+			appPK = pkString(created.PK)
+		} else {
+			// the application survived its provider (or was created without
+			// one): point it at the new provider rather than leaving it
+			// unusable, because the slug already exists and cannot be recreated
+			if err := i.call("PATCH", "/api/v3/core/applications/"+url.PathEscape(appPK)+"/", map[string]any{
+				"provider": providerPK,
+			}, nil); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if providerPK == "" {
 		return nil, fmt.Errorf("project %q: no gateway client in the directory", project)

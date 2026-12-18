@@ -16,6 +16,7 @@ drives.
 | use the client | `cli/README.md` |
 | change a service's configuration | `operator/bricks/README.md` |
 | understand the agent model: templates, harnesses, capabilities | `docs/agents.md` |
+| understand budgets: specifying one, what is enforced, the security model | `docs/budgets.md` |
 | see what work is open on this deployment | `.tasks/` |
 | change the host: firewall, unwanted services | `provision/README.md` |
 
